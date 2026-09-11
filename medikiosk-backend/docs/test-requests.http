@@ -1,0 +1,359 @@
+### Test Cases for ABHA Auth
+
+# 1. Happy path test: valid input /init
+POST http://localhost:5000/api/auth/abha/init
+Content-Type: application/json
+
+{
+  "abhaNumber": "91-1234-5678-9012"
+}
+
+###
+
+# 2. Missing field test: send empty body -> expect 400
+POST http://localhost:5000/api/auth/abha/init
+Content-Type: application/json
+
+{}
+
+###
+
+# 3. Invalid format test: send malformed abhaNumber -> expect 400
+POST http://localhost:5000/api/auth/abha/init
+Content-Type: application/json
+
+{
+  "abhaNumber": "12345"
+}
+
+###
+
+# 4. Wrong OTP test: correct txnId, wrong OTP -> expect 401
+# Replace {{txnId}} with the actual txnId from the /init response
+POST http://localhost:5000/api/auth/abha/verify
+Content-Type: application/json
+
+{
+  "txnId": "{{txnId}}",
+  "otp": "000000"
+}
+
+###
+
+# 5. Expired session test: wait past expiry (or manually test with old txnId) -> expect 410
+POST http://localhost:5000/api/auth/abha/verify
+Content-Type: application/json
+
+{
+  "txnId": "some-old-txn-id",
+  "otp": "123456"
+}
+
+###
+
+# 6. Duplicate call test: call /init twice with same abhaNumber
+POST http://localhost:5000/api/auth/abha/init
+Content-Type: application/json
+
+{
+  "abhaNumber": "91-1234-5678-9012"
+}
+
+###
+
+# 7. Malformed JSON test: send broken JSON body -> expect 400
+POST http://localhost:5000/api/auth/abha/init
+Content-Type: application/json
+
+{
+  "abhaNumber": "91-1234-5678-9012",
+}
+
+###
+
+# Happy path verify
+POST http://localhost:5000/api/auth/abha/verify
+Content-Type: application/json
+
+{
+  "txnId": "{{txnId}}",
+  "otp": "123456"
+}
+
+###
+
+# Happy path consent
+POST http://localhost:5000/api/auth/consent
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "patientId": "{{patientId}}",
+  "consentGranted": true
+}
+
+
+### Document Upload Test Cases
+
+# 1. Happy path: valid JPEG under 5MB
+POST http://localhost:5000/api/documents/upload
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=WebAppBoundary
+
+--WebAppBoundary
+Content-Disposition: form-data; name="patientId"
+
+{{patientId}}
+--WebAppBoundary
+Content-Disposition: form-data; name="documentType"
+
+prescription
+--WebAppBoundary
+Content-Disposition: form-data; name="file"; filename="test.jpg"
+Content-Type: image/jpeg
+
+< ./test.jpg
+--WebAppBoundary--
+
+###
+
+# 2. Happy path: valid PDF under 5MB
+POST http://localhost:5000/api/documents/upload
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=WebAppBoundary
+
+--WebAppBoundary
+Content-Disposition: form-data; name="patientId"
+
+{{patientId}}
+--WebAppBoundary
+Content-Disposition: form-data; name="documentType"
+
+lab-report
+--WebAppBoundary
+Content-Disposition: form-data; name="file"; filename="report.pdf"
+Content-Type: application/pdf
+
+< ./report.pdf
+--WebAppBoundary--
+
+###
+
+# 3. No file attached -> expect 400 NO_FILE_PROVIDED
+POST http://localhost:5000/api/documents/upload
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=WebAppBoundary
+
+--WebAppBoundary
+Content-Disposition: form-data; name="patientId"
+
+{{patientId}}
+--WebAppBoundary
+Content-Disposition: form-data; name="documentType"
+
+prescription
+--WebAppBoundary--
+
+###
+
+# 4. Invalid file type (.exe) -> expect 400 INVALID_FILE_TYPE
+POST http://localhost:5000/api/documents/upload
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=WebAppBoundary
+
+--WebAppBoundary
+Content-Disposition: form-data; name="patientId"
+
+{{patientId}}
+--WebAppBoundary
+Content-Disposition: form-data; name="documentType"
+
+prescription
+--WebAppBoundary
+Content-Disposition: form-data; name="file"; filename="virus.exe"
+Content-Type: application/x-msdownload
+
+< ./virus.exe
+--WebAppBoundary--
+
+###
+
+# 5. Oversized file (>5MB) -> expect 413 FILE_TOO_LARGE
+POST http://localhost:5000/api/documents/upload
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=WebAppBoundary
+
+--WebAppBoundary
+Content-Disposition: form-data; name="patientId"
+
+{{patientId}}
+--WebAppBoundary
+Content-Disposition: form-data; name="documentType"
+
+prescription
+--WebAppBoundary
+Content-Disposition: form-data; name="file"; filename="large.jpg"
+Content-Type: image/jpeg
+
+< ./large.jpg
+--WebAppBoundary--
+
+###
+
+# 6. Missing patientId -> expect 400 INVALID_PATIENT_ID
+POST http://localhost:5000/api/documents/upload
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=WebAppBoundary
+
+--WebAppBoundary
+Content-Disposition: form-data; name="documentType"
+
+prescription
+--WebAppBoundary
+Content-Disposition: form-data; name="file"; filename="test.jpg"
+Content-Type: image/jpeg
+
+< ./test.jpg
+--WebAppBoundary--
+
+###
+
+# 7. Invalid documentType (e.g. "xyz") -> expect 400 INVALID_DOCUMENT_TYPE
+POST http://localhost:5000/api/documents/upload
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=WebAppBoundary
+
+--WebAppBoundary
+Content-Disposition: form-data; name="patientId"
+
+{{patientId}}
+--WebAppBoundary
+Content-Disposition: form-data; name="documentType"
+
+xyz
+--WebAppBoundary
+Content-Disposition: form-data; name="file"; filename="test.jpg"
+Content-Type: image/jpeg
+
+< ./test.jpg
+--WebAppBoundary--
+
+###
+
+# 8. Missing/invalid JWT token -> expect 401 Unauthorized
+POST http://localhost:5000/api/documents/upload
+Content-Type: multipart/form-data; boundary=WebAppBoundary
+
+--WebAppBoundary
+Content-Disposition: form-data; name="patientId"
+
+{{patientId}}
+--WebAppBoundary
+Content-Disposition: form-data; name="documentType"
+
+prescription
+--WebAppBoundary
+Content-Disposition: form-data; name="file"; filename="test.jpg"
+Content-Type: image/jpeg
+
+< ./test.jpg
+--WebAppBoundary--
+
+###
+
+# 9. Cloudinary misconfiguration (wrong API secret temporarily) -> expect 502 STORAGE_UPLOAD_FAILED
+# Note: Manually corrupt CLOUDINARY_API_SECRET in .env before testing
+POST http://localhost:5000/api/documents/upload
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=WebAppBoundary
+
+--WebAppBoundary
+Content-Disposition: form-data; name="patientId"
+
+{{patientId}}
+--WebAppBoundary
+Content-Disposition: form-data; name="documentType"
+
+prescription
+--WebAppBoundary
+Content-Disposition: form-data; name="file"; filename="test.jpg"
+Content-Type: image/jpeg
+
+< ./test.jpg
+--WebAppBoundary--
+
+###
+
+# 10. Check MongoDB after upload (Requires hitting DB or custom route, manually verify via Compass)
+
+
+### OCR Processing Test Cases (Gemini Vision)
+# Replace {{documentId}}    with a JPEG Document _id from a previous upload
+# Replace {{pngDocumentId}} with a PNG  Document _id
+# Replace {{pdfDocumentId}} with a PDF  Document _id
+# Replace {{token}}         with a valid JWT from /api/auth/abha/verify
+
+###
+
+# 1. Happy path: clear printed document (JPEG) → expect 200, ocrRawText populated
+POST http://localhost:5000/api/documents/{{documentId}}/process
+Authorization: Bearer {{token}}
+
+###
+
+# 2. Handwriting test: handwritten prescription image → expect 200, review text quality
+POST http://localhost:5000/api/documents/{{handwrittenDocumentId}}/process
+Authorization: Bearer {{token}}
+
+###
+
+# 3. Cache hit: call /process again on same document → expect 200, cached: true
+POST http://localhost:5000/api/documents/{{documentId}}/process
+Authorization: Bearer {{token}}
+
+###
+
+# 4. PDF document → expect 200 (Gemini handles PDFs natively, no separate branch needed)
+POST http://localhost:5000/api/documents/{{pdfDocumentId}}/process
+Authorization: Bearer {{token}}
+
+###
+
+# 5. Invalid document ID format → expect 400 INVALID_DOCUMENT_ID
+POST http://localhost:5000/api/documents/not-a-real-id/process
+Authorization: Bearer {{token}}
+
+###
+
+# 6. Valid ObjectId format but non-existent document → expect 404 DOCUMENT_NOT_FOUND
+POST http://localhost:5000/api/documents/aaaaaaaaaaaaaaaaaaaaaaaa/process
+Authorization: Bearer {{token}}
+
+###
+
+# 7. Blank/unclear image (upload a plain white image first, then use its ID)
+#    → expect 200 with minimal/empty ocrRawText, NOT an error
+POST http://localhost:5000/api/documents/{{blankImageDocumentId}}/process
+Authorization: Bearer {{token}}
+
+###
+
+# 8. Missing/invalid JWT token → expect 401 Unauthorized
+POST http://localhost:5000/api/documents/{{documentId}}/process
+
+###
+
+# 9. Simulate Gemini misconfiguration (temporarily set GEMINI_API_KEY=invalid in .env)
+#    → expect 502 OCR_SERVICE_FAILED, server must NOT crash
+POST http://localhost:5000/api/documents/{{documentId}}/process
+Authorization: Bearer {{token}}
+
+###
+
+# 10. Broken Cloudinary URL (manually corrupt fileUrl in MongoDB for testing)
+#     → expect 502 FILE_FETCH_FAILED
+#     (Set a document's fileUrl to "https://invalid.example.com/broken.jpg" in MongoDB Compass)
+POST http://localhost:5000/api/documents/{{brokenUrlDocumentId}}/process
+Authorization: Bearer {{token}}
+
+###
