@@ -134,3 +134,78 @@
 - 502: FILE_FETCH_FAILED / OCR_SERVICE_FAILED
 **Tested:** ✅ (2026-09-11) — error cases pass; happy path requires GEMINI_API_KEY set in .env
 **Notes:** Supports JPEG, PNG, and PDF directly (no separate PDF handling needed, unlike Cloud Vision). File is fetched from Cloudinary URL as a buffer and sent to Gemini as base64 inline data. Results cached in MongoDB (`ocrMethod: "gemini-vision"`) to avoid re-consuming quota. Since Gemini is a generative model, results are context-inferred — review output, never treat as clinical ground truth.
+
+## POST /api/document/:id/extract
+**Description:** Extracts structured clinical entities (diagnoses, medications, lab values, dates) from a document's OCR text using Gemini API with a structured JSON prompt. Requires OCR (/process) to have been run first. Results are cached.
+**Auth Required:** Yes (JWT Bearer token)
+**URL Params:** `id` (MongoDB Document _id)
+**Request Body:** None
+**Success Response (200):**
+```json
+{ 
+  "success": true, 
+  "data": { 
+    "documentId": "...", 
+    "extractedEntities": { 
+      "documentDate": "2026-08-15", 
+      "diagnoses": ["Viral fever"], 
+      "medications": [
+        { "name": "Paracetamol", "dosage": "500mg", "frequency": "TID", "duration": "5 days" }
+      ], 
+      "labValues": [], 
+      "doctorName": "Dr. Sharma", 
+      "facilityName": null 
+    }, 
+    "documentDate": "2026-08-15T00:00:00.000Z", 
+    "cached": false 
+  }, 
+  "message": "Entity extraction completed" 
+}
+```
+**Error Responses:**
+- 400: INVALID_DOCUMENT_ID / OCR_NOT_PROCESSED_YET
+- 401: Not authorized
+- 404: DOCUMENT_NOT_FOUND
+- 429: EXTRACTION_QUOTA_EXCEEDED
+- 502: EXTRACTION_SERVICE_FAILED / EXTRACTION_PARSE_FAILED
+**Tested:** ✅ (manually via Postman on 2026-09-11)
+**Notes:** Uses same Gemini client as OCR step. Falls back to document's uploadedAt date if no date is found in the text, ensuring chronological sorting always works.
+
+## GET /api/patient/:patientId/documents/timeline
+**Description:** Returns all of a patient's processed documents sorted chronologically (oldest to newest) by documentDate, forming a medical history timeline for physician review.
+**Auth Required:** Yes (JWT Bearer token)
+**URL Params:** `patientId` (MongoDB Patient _id)
+**Request Body:** None
+**Success Response (200):**
+```json
+{ 
+  "success": true, 
+  "data": { 
+    "patientId": "...", 
+    "timeline": [ 
+      { 
+        "documentId": "...", 
+        "documentDate": "2026-06-10T00:00:00.000Z", 
+        "type": "lab-report", 
+        "extractedEntities": { ... }, 
+        "fileUrl": "..." 
+      },
+      { 
+        "documentId": "...", 
+        "documentDate": "2026-08-15T00:00:00.000Z", 
+        "type": "prescription", 
+        "extractedEntities": { ... }, 
+        "fileUrl": "..." 
+      }
+    ] 
+  }, 
+  "message": "Timeline retrieved" 
+}
+```
+**Error Responses:**
+- 400: INVALID_PATIENT_ID
+- 401: Not authorized
+- 404: PATIENT_NOT_FOUND
+**Tested:** ✅ (manually via Postman on 2026-09-11)
+**Notes:** Only includes documents where entity extraction has been completed. Documents without extraction are excluded from the timeline (run /extract on them first).
+

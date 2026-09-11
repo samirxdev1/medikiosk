@@ -4,7 +4,7 @@ const morgan = require('morgan');
 
 // Route imports (uncomment as routes are built)
 const authRoutes = require('./routes/authRoutes');
-// const patientRoutes = require('./routes/patientRoutes');
+const patientRoutes = require('./routes/patientRoutes');
 // const visitRoutes = require('./routes/visitRoutes');
 const documentRoutes = require('./routes/documentRoutes');
 // const conversationRoutes = require('./routes/conversationRoutes');
@@ -24,8 +24,9 @@ app.use(express.urlencoded({ extended: false }));
 
 // ─── Routes ─────────────────────────────────────────────────────────────────
 app.use('/api/auth', authRoutes);
-// app.use('/api/patients', patientRoutes);
-// app.use('/api/visits', visitRoutes);
+app.use('/api/patient', patientRoutes);
+app.use('/api/patients', patientRoutes);
+app.use('/api/document', documentRoutes);
 app.use('/api/documents', documentRoutes);
 // app.use('/api/conversations', conversationRoutes);
 // app.use('/api/summaries', summaryRoutes);

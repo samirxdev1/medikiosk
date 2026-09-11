@@ -1,0 +1,55 @@
+======================================================================
+  MediKiosk — Gemini OCR Test Results
+  Generated: 2026-09-11T12:53:05.040Z
+======================================================================
+
+======================================================================
+  TEST 1 — PDF (discharge-summary)
+======================================================================
+  Document ID  : 6aa3f9aa2e75eb87453f3385
+  Cloudinary   : https://res.cloudinary.com/ojujhit2/image/upload/v1789131178/medikiosk/documents/6aa3f9a72e75eb87453f3384/discharge-summary_1789131175726.pdf
+  HTTP Status  : 502
+  OCR Method   : N/A
+  Cached       : undefined
+  Processed At : N/A
+  Char count   : 0
+  Word count   : 0
+
+──────────────────────────────────────────────────────────────────────
+  EXTRACTED TEXT:
+──────────────────────────────────────────────────────────────────────
+ERROR: {"success":false,"error":"FILE_FETCH_FAILED","message":"Failed to fetch document from storage URL — it may be expired or inaccessible"}
+
+======================================================================
+  TEST 2 — JPG (prescription)
+======================================================================
+  Document ID  : 6aa3f9ac2e75eb87453f3386
+  Cloudinary   : https://res.cloudinary.com/ojujhit2/image/upload/v1789131180/medikiosk/documents/6aa3f9a72e75eb87453f3384/prescription_1789131179430.jpg
+  HTTP Status  : 502
+  OCR Method   : N/A
+  Cached       : undefined
+  Processed At : N/A
+  Char count   : 0
+  Word count   : 0
+
+──────────────────────────────────────────────────────────────────────
+  EXTRACTED TEXT:
+──────────────────────────────────────────────────────────────────────
+ERROR: {"success":false,"error":"OCR_SERVICE_FAILED","message":"OCR processing failed — please try again"}
+
+======================================================================
+  TEST 3 — PNG (lab-report)
+======================================================================
+  Document ID  : 6aa3f9ad2e75eb87453f3387
+  Cloudinary   : https://res.cloudinary.com/ojujhit2/image/upload/v1789131181/medikiosk/documents/6aa3f9a72e75eb87453f3384/lab-report_1789131180451.png
+  HTTP Status  : 502
+  OCR Method   : N/A
+  Cached       : undefined
+  Processed At : N/A
+  Char count   : 0
+  Word count   : 0
+
+──────────────────────────────────────────────────────────────────────
+  EXTRACTED TEXT:
+──────────────────────────────────────────────────────────────────────
+ERROR: {"success":false,"error":"OCR_SERVICE_FAILED","message":"OCR processing failed — please try again"}

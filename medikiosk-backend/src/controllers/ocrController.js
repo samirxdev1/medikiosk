@@ -35,10 +35,10 @@ exports.processOCR = async (req, res, next) => {
       return sendError(res, 'UNSUPPORTED_FILE_TYPE', `Unsupported file type: ${doc.mimeType}`, 422);
     }
 
-    // Run Gemini OCR — pass both fileUrl and mimeType
+    // Run Gemini OCR — pass fileUrl, mimeType, and cloudinaryPublicId
     let ocrRawText;
     try {
-      const result = await runOCR(doc.fileUrl, doc.mimeType);
+      const result = await runOCR(doc.fileUrl, doc.mimeType, doc.cloudinaryPublicId);
       ocrRawText = result.ocrRawText;
     } catch (ocrErr) {
       console.error(`[OCR Error] documentId=${id} fileUrl=${doc.fileUrl}`, ocrErr.originalError || ocrErr.message || ocrErr);

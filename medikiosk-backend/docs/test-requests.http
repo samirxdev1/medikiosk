@@ -357,3 +357,85 @@ POST http://localhost:5000/api/documents/{{brokenUrlDocumentId}}/process
 Authorization: Bearer {{token}}
 
 ###
+
+# =============================================================================
+# ENTITY EXTRACTION & TIMELINE TESTS (Task 10)
+# =============================================================================
+
+# 1. Happy path: run /extract on a document that has OCR text with clear diagnosis/meds/dates
+#    → expect 200, verify extractedEntities JSON structure matches schema
+POST http://localhost:5000/api/document/{{documentId}}/extract
+Authorization: Bearer {{token}}
+
+###
+
+# 2. Cached result test: call /extract again on same document → expect 200 with cached: true
+POST http://localhost:5000/api/document/{{documentId}}/extract
+Authorization: Bearer {{token}}
+
+###
+
+# 3. Run /extract on a document where OCR hasn't been run yet → expect 400 OCR_NOT_PROCESSED_YET
+POST http://localhost:5000/api/document/{{unprocessedDocId}}/extract
+Authorization: Bearer {{token}}
+
+###
+
+# 4. Invalid document ID → expect 400 INVALID_DOCUMENT_ID
+POST http://localhost:5000/api/document/not-a-valid-id/extract
+Authorization: Bearer {{token}}
+
+###
+
+# 5. Non-existent document ID → expect 404 DOCUMENT_NOT_FOUND
+POST http://localhost:5000/api/document/aaaaaaaaaaaaaaaaaaaaaaaa/extract
+Authorization: Bearer {{token}}
+
+###
+
+# 6. OCR text with no clear date mentioned → expect 200, verify documentDate falls back to uploadedAt correctly
+POST http://localhost:5000/api/document/{{noDateDocId}}/extract
+Authorization: Bearer {{token}}
+
+###
+
+# 7. OCR text with messy/ambiguous lab values → expect 200, manually review isAbnormal flagging
+POST http://localhost:5000/api/document/{{labReportDocId}}/extract
+Authorization: Bearer {{token}}
+
+###
+
+# 8. Missing/invalid JWT token → expect 401 Unauthorized on both routes
+POST http://localhost:5000/api/document/{{documentId}}/extract
+
+###
+
+GET http://localhost:5000/api/patient/{{patientId}}/documents/timeline
+
+###
+
+# 9. Simulate Gemini returning malformed JSON → expect 502 EXTRACTION_PARSE_FAILED, server does NOT crash
+POST http://localhost:5000/api/document/{{malformedSimDocId}}/extract
+Authorization: Bearer {{token}}
+
+###
+
+# 10. Timeline test: call /timeline for patient with 3+ processed documents in random order
+#     → expect 200, verify array is correctly sorted oldest-to-newest
+GET http://localhost:5000/api/patient/{{patientId}}/documents/timeline
+Authorization: Bearer {{token}}
+
+###
+
+# 11. Timeline test: call /timeline for patient with zero processed documents
+#     → expect 200 with empty timeline array []
+GET http://localhost:5000/api/patient/{{emptyPatientId}}/documents/timeline
+Authorization: Bearer {{token}}
+
+###
+
+# 12. Timeline test: invalid patientId → expect 400 INVALID_PATIENT_ID
+GET http://localhost:5000/api/patient/not-a-valid-id/documents/timeline
+Authorization: Bearer {{token}}
+
+###

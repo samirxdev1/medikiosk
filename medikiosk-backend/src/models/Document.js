@@ -51,6 +51,10 @@ const documentSchema = new mongoose.Schema({
   documentDate: {
     type: Date,
     default: null
+  },
+  extractionProcessedAt: {
+    type: Date,
+    default: null
   }
 }, {
   timestamps: true

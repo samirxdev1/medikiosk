@@ -1,6 +1,7 @@
 const https = require('https');
 const http  = require('http');
 const { geminiModel } = require('../config/gemini');
+const cloudinary = require('../config/cloudinary');
 
 // ─── Timeout helper ───────────────────────────────────────────
 const withTimeout = (promise, ms) => {
@@ -43,7 +44,7 @@ const SUPPORTED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/jpg', 'applicati
  * Throws with err.code = 'FILE_FETCH_FAILED' | 'UNSUPPORTED_FILE_TYPE' |
  *                         'OCR_QUOTA_EXCEEDED' | 'OCR_SERVICE_FAILED' | 'OCR_TIMEOUT'
  */
-exports.runOCR = async (fileUrl, mimeType) => {
+exports.runOCR = async (fileUrl, mimeType, cloudinaryPublicId) => {
   if (!geminiModel) {
     throw Object.assign(new Error('Gemini client not initialized — check GEMINI_API_KEY in .env'), { code: 'OCR_SERVICE_FAILED' });
   }
@@ -54,13 +55,26 @@ exports.runOCR = async (fileUrl, mimeType) => {
     throw Object.assign(new Error(`Unsupported file type: ${normalizedMime}`), { code: 'UNSUPPORTED_FILE_TYPE' });
   }
 
-  // Step 1 — fetch file from Cloudinary as buffer
+  // Step 1 — fetch file from Cloudinary as buffer (with signed private URL fallback for restricted PDFs)
   let fileBuffer;
   try {
     fileBuffer = await fetchFileAsBuffer(fileUrl);
   } catch (err) {
-    // Re-throw as-is (already tagged with FILE_FETCH_FAILED)
-    throw err;
+    if (err.message && err.message.includes('HTTP 401') && cloudinaryPublicId) {
+      try {
+        const ext = normalizedMime === 'application/pdf' ? 'pdf' : undefined;
+        const privateUrl = cloudinary.utils.private_download_url(cloudinaryPublicId, ext, {
+          resource_type: 'image',
+          type: 'upload'
+        });
+        fileBuffer = await fetchFileAsBuffer(privateUrl);
+      } catch (fallbackErr) {
+        throw err;
+      }
+    } else {
+      // Re-throw as-is (already tagged with FILE_FETCH_FAILED)
+      throw err;
+    }
   }
 
   // Step 2 — convert to base64 inline data
@@ -77,16 +91,16 @@ exports.runOCR = async (fileUrl, mimeType) => {
     },
   };
 
-  // Step 4 — call Gemini with 30-second timeout
+  // Step 4 — call Gemini with 45-second timeout
   let result;
   try {
     result = await withTimeout(
       geminiModel.generateContent([prompt, imagePart]),
-      30_000
+      45_000
     );
   } catch (err) {
     if (err.code === 'OCR_TIMEOUT') {
-      throw Object.assign(new Error('Gemini OCR request timed out after 30s'), { code: 'OCR_SERVICE_FAILED' });
+      throw Object.assign(new Error('Gemini OCR request timed out after 45s'), { code: 'OCR_SERVICE_FAILED' });
     }
     // Detect rate-limit / quota errors from Gemini SDK
     const msg = (err.message || '').toLowerCase();

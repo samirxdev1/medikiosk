@@ -13,10 +13,12 @@ try {
     throw new Error('GEMINI_API_KEY not set in .env');
   }
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-  geminiModel = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
-  console.log('Gemini AI client initialized (model: gemini-2.0-flash)');
+  const modelName = process.env.GEMINI_MODEL || 'gemini-3.6-flash';
+  geminiModel = genAI.getGenerativeModel({ model: modelName });
+  console.log(`Gemini AI client initialized (model: ${modelName})`);
 } catch (error) {
   console.warn('Gemini AI client initialization failed:', error.message);
 }
 
 module.exports = { geminiModel };
+
