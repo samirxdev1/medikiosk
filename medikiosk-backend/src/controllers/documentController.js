@@ -2,6 +2,7 @@ const Document = require('../models/Document');
 const Patient = require('../models/Patient');
 const { uploadDocument } = require('../services/cloudinaryService');
 const entityExtractionService = require('../services/entityExtractionService');
+const { checkAbnormalValues } = require('../services/abnormalValueService');
 const { sendSuccess, sendError } = require('../utils/apiResponse');
 const mongoose = require('mongoose');
 
@@ -137,6 +138,55 @@ exports.extractDocumentEntities = async (req, res, next) => {
     }
     if (!documentDate) {
       documentDate = doc.uploadedAt || new Date();
+    }
+
+    // Evaluate abnormal lab values using static reference ranges & patient demographics
+    if (extractedEntities && Array.isArray(extractedEntities.labValues) && extractedEntities.labValues.length > 0) {
+      try {
+        let patient = null;
+        if (doc.patientId) {
+          patient = await Patient.findById(doc.patientId);
+        }
+
+        if (!patient) {
+          console.warn(`[Abnormal Check Warning] Patient record not found for patientId=${doc.patientId}; setting isAbnormal: null`);
+          extractedEntities.labValues = extractedEntities.labValues.map(lv => ({
+            ...lv,
+            isAbnormal: null,
+            note: 'Patient demographic data unavailable for evaluation'
+          }));
+        } else {
+          let patientAge = null;
+          if (patient.dateOfBirth) {
+            const dob = new Date(patient.dateOfBirth);
+            if (!isNaN(dob.getTime())) {
+              const today = new Date();
+              let calculatedAge = today.getFullYear() - dob.getFullYear();
+              const m = today.getMonth() - dob.getMonth();
+              if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) {
+                calculatedAge--;
+              }
+              if (calculatedAge >= 0 && calculatedAge <= 150) {
+                patientAge = calculatedAge;
+              } else {
+                console.warn(`[Abnormal Check Warning] Calculated invalid age ${calculatedAge} from DOB ${patient.dateOfBirth}`);
+              }
+            } else {
+              console.warn(`[Abnormal Check Warning] Invalid dateOfBirth '${patient.dateOfBirth}' for patient ${patient._id}`);
+            }
+          } else {
+            console.warn(`[Abnormal Check Warning] Missing dateOfBirth for patient ${patient._id}`);
+          }
+
+          extractedEntities.labValues = checkAbnormalValues(
+            extractedEntities.labValues,
+            patient.gender,
+            patientAge
+          );
+        }
+      } catch (abnormalErr) {
+        console.warn(`[Abnormal Check Error] Failed to evaluate abnormal values:`, abnormalErr.message || abnormalErr);
+      }
     }
 
     // Save to DB

@@ -152,7 +152,9 @@
       "medications": [
         { "name": "Paracetamol", "dosage": "500mg", "frequency": "TID", "duration": "5 days" }
       ], 
-      "labValues": [], 
+      "labValues": [
+        { "testName": "Hemoglobin", "value": "9.8", "unit": "g/dL", "referenceRange": "13.5-17.5", "isAbnormal": true, "note": null }
+      ], 
       "doctorName": "Dr. Sharma", 
       "facilityName": null 
     }, 
@@ -169,7 +171,7 @@
 - 429: EXTRACTION_QUOTA_EXCEEDED
 - 502: EXTRACTION_SERVICE_FAILED / EXTRACTION_PARSE_FAILED
 **Tested:** ✅ (manually via Postman on 2026-09-11)
-**Notes:** Uses same Gemini client as OCR step. Falls back to document's uploadedAt date if no date is found in the text, ensuring chronological sorting always works.
+**Notes:** Uses same Gemini client as OCR step. Falls back to document's uploadedAt date if no date is found in the text, ensuring chronological sorting always works. labValues now include rule-based isAbnormal flagging (true/false/null) using a static clinical reference-range table (src/utils/labReferenceRanges.js), cross-checked against patient's gender and age. This overrides Gemini's own guess for reliability. isAbnormal is null if no matching reference range exists or the value couldn't be parsed numerically.
 
 ## GET /api/patient/:patientId/documents/timeline
 **Description:** Returns all of a patient's processed documents sorted chronologically (oldest to newest) by documentDate, forming a medical history timeline for physician review.
@@ -208,4 +210,33 @@
 - 404: PATIENT_NOT_FOUND
 **Tested:** ✅ (manually via Postman on 2026-09-11)
 **Notes:** Only includes documents where entity extraction has been completed. Documents without extraction are excluded from the timeline (run /extract on them first).
+
+## GET /api/patient/:id/fhir-record
+**Description:** Returns the patient's complete clinical data (demographics, conditions, lab observations, allergies, document references) shaped as a FHIR R4-style Bundle resource. This is a data-shaping utility for ABDM interoperability readiness — NOT full FHIR spec validation/compliance.
+**Auth Required:** Yes (JWT Bearer token)
+**URL Params:** `id` (MongoDB Patient _id)
+**Request Body:** None
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "fhirBundle": {
+      "resourceType": "Bundle",
+      "type": "collection",
+      "entry": [
+        { "resource": { "resourceType": "Patient", "id": "...", "identifier": [{ "system": "https://healthid.ndhm.gov.in", "value": "..." }], "name": [{ "text": "..." }], "gender": "male", "birthDate": "1990-01-01" } },
+        { "resource": { "resourceType": "Condition", "subject": { "reference": "Patient/..." }, "code": { "text": "..." }, "recordedDate": "..." } }
+      ]
+    }
+  },
+  "message": "FHIR record retrieved"
+}
+```
+**Error Responses:**
+- 400: INVALID_PATIENT_ID
+- 401: UNAUTHORIZED
+- 404: PATIENT_NOT_FOUND
+**Tested:** ✅ (2026-09-12)
+**Notes:** Shapes internal MongoDB data into FHIR-style resources (Patient, Condition, Observation, AllergyIntolerance, DocumentReference) bundled together. Missing data categories are simply omitted from the bundle, not treated as errors.
 
