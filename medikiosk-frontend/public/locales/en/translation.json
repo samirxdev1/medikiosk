@@ -1,1 +1,10 @@
-{}
+{
+  "welcome": {
+    "headline": "Welcome",
+    "subtext": "We will ask a few simple questions about your health before you meet the doctor.",
+    "startButton": "Start My Check-In",
+    "voicePrompt": "Or tap to speak instead",
+    "helpText": "Need help? Ask any hospital staff member nearby.",
+    "languageLabel": "Choose your language"
+  }
+}
