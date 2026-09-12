@@ -535,4 +535,117 @@ Authorization: Bearer {{token}}
 GET http://localhost:5000/api/patient/{{patientId}}/fhir-record
 
 ###
+# =============================================================================
+# DASHBOARD & VISIT MANAGEMENT TESTS
+# =============================================================================
 
+# 1. GET /history with multiple visits -> expect 200, verify sort order
+GET http://localhost:5000/api/patient/{{patientId}}/history
+Authorization: Bearer {{token}}
+
+###
+
+# 2. GET /history for patient with zero visits -> expect 200, empty array
+GET http://localhost:5000/api/patient/{{emptyPatientId}}/history
+Authorization: Bearer {{token}}
+
+###
+
+# 3. GET /history with invalid patientId format -> expect 400 INVALID_ID_FORMAT
+GET http://localhost:5000/api/patient/not-a-valid-id/history
+Authorization: Bearer {{token}}
+
+###
+
+# 4. GET /history with non-existent patientId -> expect 404 PATIENT_NOT_FOUND
+GET http://localhost:5000/api/patient/aaaaaaaaaaaaaaaaaaaaaaaa/history
+Authorization: Bearer {{token}}
+
+###
+
+# 5. GET /documents for patient with multiple uploaded documents -> expect 200, metadata only
+GET http://localhost:5000/api/patient/{{patientId}}/documents
+Authorization: Bearer {{token}}
+
+###
+
+# 6. GET /documents for patient with zero documents -> expect 200, empty array
+GET http://localhost:5000/api/patient/{{emptyPatientId}}/documents
+Authorization: Bearer {{token}}
+
+###
+
+# 7. POST /visit/start with valid patientId + valid department -> expect 201
+POST http://localhost:5000/api/visit/start
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "patientId": "{{patientId}}",
+  "department": "General Medicine"
+}
+
+###
+
+# 8. POST /visit/start with invalid department -> expect 400 INVALID_DEPARTMENT
+POST http://localhost:5000/api/visit/start
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "patientId": "{{patientId}}",
+  "department": "InvalidDepartment"
+}
+
+###
+
+# 9. POST /visit/start with missing department -> expect 400 MISSING_REQUIRED_FIELD
+POST http://localhost:5000/api/visit/start
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "patientId": "{{patientId}}"
+}
+
+###
+
+# 10. POST /visit/start with non-existent patientId -> expect 404 PATIENT_NOT_FOUND
+POST http://localhost:5000/api/visit/start
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "patientId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+  "department": "General Medicine"
+}
+
+###
+
+# 11. GET /visit/:id with valid visitId -> expect 200
+GET http://localhost:5000/api/visit/{{visitId}}
+Authorization: Bearer {{token}}
+
+###
+
+# 12. GET /visit/:id with non-existent visitId -> expect 404 VISIT_NOT_FOUND
+GET http://localhost:5000/api/visit/aaaaaaaaaaaaaaaaaaaaaaaa
+Authorization: Bearer {{token}}
+
+###
+
+# 13. PUT /visit/:id/complete on in-progress visit -> expect 200
+PUT http://localhost:5000/api/visit/{{visitId}}/complete
+Authorization: Bearer {{token}}
+
+###
+
+# 14. PUT /visit/:id/complete on already completed visit -> expect 200 (idempotent)
+PUT http://localhost:5000/api/visit/{{visitId}}/complete
+Authorization: Bearer {{token}}
+
+###
+
+# 15. All 5 routes with missing token -> expect 401 Unauthorized
+# Just testing one here as representative, but conceptually they all behave similarly.
+GET http://localhost:5000/api/patient/{{patientId}}/history

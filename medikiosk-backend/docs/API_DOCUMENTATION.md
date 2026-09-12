@@ -239,4 +239,154 @@
 - 404: PATIENT_NOT_FOUND
 **Tested:** ✅ (2026-09-12)
 **Notes:** Shapes internal MongoDB data into FHIR-style resources (Patient, Condition, Observation, AllergyIntolerance, DocumentReference) bundled together. Missing data categories are simply omitted from the bundle, not treated as errors.
+## GET /api/patient/:id/history
+**Description:** Retrieves a patient's visit history along with summary previews.
+**Auth Required:** Yes (JWT Bearer token)
+**URL Params:** `id` (MongoDB Patient _id)
+**Request Body:** None
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "patientId": "...",
+    "visits": [
+      {
+        "visitId": "...",
+        "department": "General Medicine",
+        "status": "completed",
+        "startedAt": "2026-09-12T10:00:00.000Z",
+        "completedAt": "2026-09-12T10:30:00.000Z",
+        "summaryPreview": {
+          "chiefComplaint": "Fever for 3 days",
+          "status": "confirmed"
+        }
+      }
+    ]
+  },
+  "message": "Visit history retrieved"
+}
+```
+**Error Responses:**
+- 400: INVALID_ID_FORMAT
+- 401: Unauthorized
+- 404: PATIENT_NOT_FOUND
+**Tested:** ✅ (2026-09-12)
+**Notes:** Read-only listing route, no data processing — returns raw DB records formatted for dashboard display. If the patient has zero visits, it returns a 200 with an empty array.
 
+## GET /api/patient/:id/documents
+**Description:** Retrieves a lightweight listing of a patient's documents (metadata only).
+**Auth Required:** Yes (JWT Bearer token)
+**URL Params:** `id` (MongoDB Patient _id)
+**Request Body:** None
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "patientId": "...",
+    "documents": [
+      {
+        "documentId": "...",
+        "fileName": "blood_report.pdf",
+        "type": "lab-report",
+        "documentDate": "2026-08-15T00:00:00.000Z",
+        "uploadedAt": "2026-08-16T12:00:00.000Z",
+        "ocrProcessedAt": "2026-08-16T12:05:00.000Z",
+        "extractionProcessedAt": "2026-08-16T12:10:00.000Z"
+      }
+    ]
+  },
+  "message": "Document list retrieved"
+}
+```
+**Error Responses:**
+- 400: INVALID_ID_FORMAT
+- 401: Unauthorized
+- 404: PATIENT_NOT_FOUND
+**Tested:** ✅ (2026-09-12)
+**Notes:** Read-only listing route, no data processing — returns raw DB records formatted for dashboard display. Full text and entities are excluded.
+
+## POST /api/visit/start
+**Description:** Starts a new visit session for a patient.
+**Auth Required:** Yes (JWT Bearer token)
+**Request Body:**
+```json
+{
+  "patientId": "...",
+  "department": "General Medicine"
+}
+```
+**Success Response (201):**
+```json
+{
+  "success": true,
+  "data": {
+    "visitId": "...",
+    "patientId": "...",
+    "department": "General Medicine",
+    "status": "in-progress",
+    "startedAt": "2026-09-12T10:00:00.000Z"
+  },
+  "message": "Visit started"
+}
+```
+**Error Responses:**
+- 400: MISSING_REQUIRED_FIELD
+- 400: INVALID_ID_FORMAT
+- 400: INVALID_DEPARTMENT
+- 401: Unauthorized
+- 404: PATIENT_NOT_FOUND
+**Tested:** ✅ (2026-09-12)
+**Notes:** Allowed department values are defined in constants.js (e.g. General Medicine, Ayurveda, Pediatrics, Orthopedics, Cardiology, Dermatology, Gynecology, Neurology, Oncology, Ophthalmology, Psychiatry, Urology).
+
+## GET /api/visit/:id
+**Description:** Retrieves a visit by ID.
+**Auth Required:** Yes (JWT Bearer token)
+**URL Params:** `id` (MongoDB Visit _id)
+**Request Body:** None
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "visitId": "...",
+    "patientId": "...",
+    "department": "General Medicine",
+    "status": "in-progress",
+    "startedAt": "2026-09-12T10:00:00.000Z",
+    "completedAt": null
+  },
+  "message": "Visit status retrieved"
+}
+```
+**Error Responses:**
+- 400: INVALID_ID_FORMAT
+- 401: Unauthorized
+- 404: VISIT_NOT_FOUND
+**Tested:** ✅ (2026-09-12)
+**Notes:** 
+
+## PUT /api/visit/:id/complete
+**Description:** Marks a visit as completed.
+**Auth Required:** Yes (JWT Bearer token)
+**URL Params:** `id` (MongoDB Visit _id)
+**Request Body:** None
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "visitId": "...",
+    "status": "completed",
+    "completedAt": "2026-09-12T10:30:00.000Z"
+  },
+  "message": "Visit marked as completed"
+}
+```
+**Error Responses:**
+- 400: INVALID_ID_FORMAT
+- 401: Unauthorized
+- 404: VISIT_NOT_FOUND
+**Tested:** ✅ (2026-09-12)
+**Notes:** Idempotent behavior — calling this on an already completed visit will return a success response with a note, rather than failing.
