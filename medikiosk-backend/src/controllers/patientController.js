@@ -4,7 +4,8 @@ const Visit = require('../models/Visit');
 const Summary = require('../models/Summary');
 const Document = require('../models/Document');
 const { buildFhirBundle } = require('../services/fhirFormatter');
-const { sendSuccess, sendError } = require('../utils/apiResponse');
+const { sendSuccess } = require('../utils/apiResponse');
+const AppError = require('../utils/AppError');
 
 /**
  * Retrieves a patient's complete clinical record formatted as a FHIR R4 Bundle.
@@ -16,13 +17,13 @@ exports.getPatientFhirRecord = async (req, res, next) => {
 
     // Validate patient ID format
     if (!patientId || !mongoose.Types.ObjectId.isValid(patientId)) {
-      return sendError(res, 'INVALID_PATIENT_ID', 'Invalid patient ID format', 400);
+      throw new AppError('INVALID_PATIENT_ID', 400, 'Invalid patient ID format');
     }
 
     // Check if patient exists
     const patient = await Patient.findById(patientId);
     if (!patient) {
-      return sendError(res, 'PATIENT_NOT_FOUND', 'Patient not found', 404);
+      throw new AppError('PATIENT_NOT_FOUND', 404, 'Patient not found');
     }
 
     // Build FHIR Bundle
@@ -31,10 +32,10 @@ exports.getPatientFhirRecord = async (req, res, next) => {
       fhirBundle = await buildFhirBundle(patientId);
     } catch (bundleErr) {
       if (bundleErr.code === 'PATIENT_NOT_FOUND') {
-        return sendError(res, 'PATIENT_NOT_FOUND', 'Patient not found', 404);
+        throw new AppError('PATIENT_NOT_FOUND', 404, 'Patient not found');
       }
       console.error(`[FHIR Error] Failed to generate FHIR bundle for patient ${patientId}:`, bundleErr);
-      return sendError(res, 'FHIR_GENERATION_FAILED', 'Failed to generate FHIR record', 500);
+      throw new AppError('FHIR_GENERATION_FAILED', 500, 'Failed to generate FHIR record');
     }
 
     return sendSuccess(res, { fhirBundle }, 'FHIR record retrieved', 200);
@@ -53,12 +54,12 @@ exports.getPatientHistory = async (req, res, next) => {
     const patientId = req.params.id;
 
     if (!patientId || !mongoose.Types.ObjectId.isValid(patientId)) {
-      return sendError(res, 'INVALID_ID_FORMAT', 'Invalid patient ID format', 400);
+      throw new AppError('INVALID_ID_FORMAT', 400, 'Invalid patient ID format');
     }
 
     const patient = await Patient.findById(patientId);
     if (!patient) {
-      return sendError(res, 'PATIENT_NOT_FOUND', 'Patient not found', 404);
+      throw new AppError('PATIENT_NOT_FOUND', 404, 'Patient not found');
     }
 
     const visits = await Visit.find({ patientId }).sort({ createdAt: -1 }).lean();
@@ -101,12 +102,12 @@ exports.getPatientDocuments = async (req, res, next) => {
     const patientId = req.params.id;
 
     if (!patientId || !mongoose.Types.ObjectId.isValid(patientId)) {
-      return sendError(res, 'INVALID_ID_FORMAT', 'Invalid patient ID format', 400);
+      throw new AppError('INVALID_ID_FORMAT', 400, 'Invalid patient ID format');
     }
 
     const patient = await Patient.findById(patientId);
     if (!patient) {
-      return sendError(res, 'PATIENT_NOT_FOUND', 'Patient not found', 404);
+      throw new AppError('PATIENT_NOT_FOUND', 404, 'Patient not found');
     }
 
     const documents = await Document.find({ patientId })

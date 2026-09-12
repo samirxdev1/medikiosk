@@ -1,7 +1,8 @@
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const Patient = require('../models/Patient');
-const { sendSuccess, sendError } = require('../utils/apiResponse');
+const { sendSuccess } = require('../utils/apiResponse');
+const AppError = require('../utils/AppError');
 
 // In-memory session store for mock ABHA auth (txnId -> sessionData)
 const sessionStore = new Map();
@@ -43,16 +44,16 @@ exports.verifyAbhaAuth = async (req, res, next) => {
     
     const session = sessionStore.get(txnId);
     if (!session) {
-      return sendError(res, 'INVALID_TXN', 'Invalid or expired transaction ID', 400);
+      throw new AppError('INVALID_TXN', 400, 'Invalid or expired transaction ID');
     }
     
     if (Date.now() > session.expiresAt) {
       sessionStore.delete(txnId);
-      return sendError(res, 'EXPIRED_OTP', 'OTP has expired', 410);
+      throw new AppError('EXPIRED_OTP', 410, 'OTP has expired');
     }
     
     if (session.otp !== otp) {
-      return sendError(res, 'WRONG_OTP', 'Incorrect OTP', 401);
+      throw new AppError('WRONG_OTP', 401, 'Incorrect OTP');
     }
     
     // Valid OTP, process patient
@@ -106,7 +107,7 @@ exports.updateConsent = async (req, res, next) => {
     
     const patient = await Patient.findById(patientId);
     if (!patient) {
-      return sendError(res, 'NOT_FOUND', 'Patient not found', 404);
+      throw new AppError('NOT_FOUND', 404, 'Patient not found');
     }
     
     patient.consent = {

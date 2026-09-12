@@ -649,3 +649,28 @@ Authorization: Bearer {{token}}
 # 15. All 5 routes with missing token -> expect 401 Unauthorized
 # Just testing one here as representative, but conceptually they all behave similarly.
 GET http://localhost:5000/api/patient/{{patientId}}/history
+
+### =============================================================================
+### PART 3: REFERENCE DATA & ERROR HANDLING TESTS
+### =============================================================================
+
+# 1. GET /api/languages -> expect 200, verify array structure
+GET http://localhost:5000/api/languages
+
+###
+
+# 2. GET /api/departments -> expect 200, verify all departments returned
+GET http://localhost:5000/api/departments
+
+###
+
+# 3. GET /api/departments?ayushOnly=true -> expect 200, verify ONLY isAyush:true departments returned
+GET http://localhost:5000/api/departments?ayushOnly=true
+
+###
+
+# 4. Trigger deliberate error (non-existent patient) -> expect 404, verify standard error format
+GET http://localhost:5000/api/patient/aaaaaaaaaaaaaaaaaaaaaaaa/history
+Authorization: Bearer {{token}}
+
+###

@@ -3,7 +3,8 @@ const Patient = require('../models/Patient');
 const { uploadDocument } = require('../services/cloudinaryService');
 const entityExtractionService = require('../services/entityExtractionService');
 const { checkAbnormalValues } = require('../services/abnormalValueService');
-const { sendSuccess, sendError } = require('../utils/apiResponse');
+const { sendSuccess } = require('../utils/apiResponse');
+const AppError = require('../utils/AppError');
 const mongoose = require('mongoose');
 
 exports.uploadPatientDocument = async (req, res, next) => {
@@ -13,16 +14,16 @@ exports.uploadPatientDocument = async (req, res, next) => {
 
     // Validation
     if (!file) {
-      return sendError(res, 'NO_FILE_PROVIDED', 'No file attached to the request', 400);
+      throw new AppError('NO_FILE_PROVIDED', 400, 'No file attached to the request');
     }
 
     if (!patientId || !mongoose.Types.ObjectId.isValid(patientId)) {
-      return sendError(res, 'INVALID_PATIENT_ID', 'Missing or invalid patient ID format', 400);
+      throw new AppError('INVALID_PATIENT_ID', 400, 'Missing or invalid patient ID format');
     }
 
     const validTypes = ['prescription', 'lab-report', 'discharge-summary'];
     if (!documentType || !validTypes.includes(documentType)) {
-      return sendError(res, 'INVALID_DOCUMENT_TYPE', 'Invalid document type', 400);
+      throw new AppError('INVALID_DOCUMENT_TYPE', 400, 'Invalid document type');
     }
 
     // Upload to Cloudinary
@@ -34,7 +35,7 @@ exports.uploadPatientDocument = async (req, res, next) => {
       fileName = file.originalname; // Or any logic to store filename
     } catch (cloudinaryError) {
       console.error('[Cloudinary Error]', cloudinaryError);
-      return sendError(res, 'STORAGE_UPLOAD_FAILED', 'Failed to upload document to storage', 502);
+      throw new AppError('STORAGE_UPLOAD_FAILED', 502, 'Failed to upload document to storage');
     }
 
     // Save to MongoDB
@@ -58,7 +59,7 @@ exports.uploadPatientDocument = async (req, res, next) => {
         fileName,
         error: mongoError.message
       });
-      return sendError(res, 'DB_SAVE_FAILED', 'Document uploaded but failed to save reference', 500);
+      throw new AppError('DB_SAVE_FAILED', 500, 'Document uploaded but failed to save reference');
     }
 
     return sendSuccess(res, {
@@ -84,18 +85,18 @@ exports.extractDocumentEntities = async (req, res, next) => {
 
     // Validate ID format
     if (!id || !mongoose.Types.ObjectId.isValid(id)) {
-      return sendError(res, 'INVALID_DOCUMENT_ID', 'Invalid document ID format', 400);
+      throw new AppError('INVALID_DOCUMENT_ID', 400, 'Invalid document ID format');
     }
 
     // Find document
     const doc = await Document.findById(id);
     if (!doc) {
-      return sendError(res, 'DOCUMENT_NOT_FOUND', 'Document not found', 404);
+      throw new AppError('DOCUMENT_NOT_FOUND', 404, 'Document not found');
     }
 
     // Pre-check: OCR must be processed first
     if (!doc.ocrRawText || doc.ocrRawText.trim() === '') {
-      return sendError(res, 'OCR_NOT_PROCESSED_YET', 'Run /process on this document first before extracting entities', 400);
+      throw new AppError('OCR_NOT_PROCESSED_YET', 400, 'Run /process on this document first before extracting entities');
     }
 
     // Pre-check: Cached result
@@ -116,12 +117,12 @@ exports.extractDocumentEntities = async (req, res, next) => {
       console.error(`[Extraction Error] documentId=${id}:`, extractErr.originalError || extractErr.message || extractErr);
 
       if (extractErr.code === 'EXTRACTION_QUOTA_EXCEEDED') {
-        return sendError(res, 'EXTRACTION_QUOTA_EXCEEDED', 'Gemini API rate limit exceeded — please wait a moment and try again', 429);
+        throw new AppError('EXTRACTION_QUOTA_EXCEEDED', 429, 'Gemini API rate limit exceeded — please wait a moment and try again');
       }
       if (extractErr.code === 'EXTRACTION_PARSE_FAILED') {
-        return sendError(res, 'EXTRACTION_PARSE_FAILED', 'AI returned unexpected format, please retry', 502);
+        throw new AppError('EXTRACTION_PARSE_FAILED', 502, 'AI returned unexpected format, please retry');
       }
-      return sendError(res, 'EXTRACTION_SERVICE_FAILED', 'Entity extraction service failed — please try again', 502);
+      throw new AppError('EXTRACTION_SERVICE_FAILED', 502, 'Entity extraction service failed — please try again');
     }
 
     const { extractedEntities, rawDocumentDate } = extractedData;
@@ -217,13 +218,13 @@ exports.getPatientTimeline = async (req, res, next) => {
 
     // Validate patient ID format
     if (!patientId || !mongoose.Types.ObjectId.isValid(patientId)) {
-      return sendError(res, 'INVALID_PATIENT_ID', 'Invalid patient ID format', 400);
+      throw new AppError('INVALID_PATIENT_ID', 400, 'Invalid patient ID format');
     }
 
     // Validate patient exists in DB
     const patient = await Patient.findById(patientId);
     if (!patient) {
-      return sendError(res, 'PATIENT_NOT_FOUND', 'Patient not found', 404);
+      throw new AppError('PATIENT_NOT_FOUND', 404, 'Patient not found');
     }
 
     // Query documents with completed extraction
