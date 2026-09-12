@@ -1,5 +1,63 @@
 # MediKiosk API Documentation
 
+## Error Response Reference
+All errors are centrally handled via `src/middleware/errorHandler.js`. 
+Controllers throw `AppError` instances (`src/utils/AppError.js`) with a specific errorCode 
+and statusCode; unexpected/unhandled errors default to 500 INTERNAL_SERVER_ERROR with 
+a generic message — raw error details are never exposed to the client, only logged server-side.
+
+```json
+{ 
+  "success": false, 
+  "error": "ERROR_CODE_STRING", 
+  "message": "Human-readable message" 
+}
+```
+
+## GET /api/languages
+**Description:** Returns the list of supported languages for the kiosk UI language selector, shown before login.
+**Auth Required:** No
+**Request Body:** None
+**Success Response (200):**
+```json
+{ 
+  "success": true, 
+  "data": { 
+    "languages": [ 
+      { "code": "en", "name": "English", "nativeName": "English" }, 
+      { "code": "hi", "name": "Hindi", "nativeName": "हिन्दी" },
+      { "code": "gu", "name": "Gujarati", "nativeName": "ગુજરાતી" },
+      { "code": "mr", "name": "Marathi", "nativeName": "मराठी" }
+    ] 
+  }, 
+  "message": "Languages retrieved" 
+}
+```
+**Error Responses:** None expected (static data, no failure paths)
+**Tested:** ✅ (manually via Postman on 2026-09-12)
+**Notes:** No database call — served directly from src/utils/constants.js
+
+## GET /api/departments
+**Description:** Returns the list of OPD departments (including Ayurveda specialties) for visit-start selection. Supports ?ayushOnly=true query filter.
+**Auth Required:** No
+**Query Params:** ayushOnly (optional, boolean)
+**Success Response (200):**
+```json
+{ 
+  "success": true, 
+  "data": { 
+    "departments": [ 
+      { "code": "general-medicine", "name": "General Medicine", "isAyush": false }, 
+      { "code": "ayurveda-general", "name": "Ayurveda - General (Kayachikitsa)", "isAyush": true } 
+    ] 
+  }, 
+  "message": "Departments retrieved" 
+}
+```
+**Error Responses:** None expected (static data, no failure paths)
+**Tested:** ✅ (manually via Postman on 2026-09-12)
+**Notes:** isAyush flag determines whether the Conversational Engine triggers the extended Dashavidha Pariksha question flow (see Hard Task 15). No database call.
+
 ## POST /api/auth/abha/init
 **Description:** Initiates mock ABHA authentication by validating ABHA number format and generating a mock OTP
 **Auth Required:** No

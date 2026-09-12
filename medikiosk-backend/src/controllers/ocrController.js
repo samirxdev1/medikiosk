@@ -1,7 +1,8 @@
 const mongoose = require('mongoose');
 const Document = require('../models/Document');
 const { runOCR } = require('../services/ocrService');
-const { sendSuccess, sendError } = require('../utils/apiResponse');
+const { sendSuccess } = require('../utils/apiResponse');
+const AppError = require('../utils/AppError');
 
 exports.processOCR = async (req, res, next) => {
   try {
@@ -9,13 +10,13 @@ exports.processOCR = async (req, res, next) => {
 
     // Validate document ID format
     if (!id || !mongoose.Types.ObjectId.isValid(id)) {
-      return sendError(res, 'INVALID_DOCUMENT_ID', 'Invalid document ID format', 400);
+      throw new AppError('INVALID_DOCUMENT_ID', 400, 'Invalid document ID format');
     }
 
     // Fetch document from MongoDB
     const doc = await Document.findById(id);
     if (!doc) {
-      return sendError(res, 'DOCUMENT_NOT_FOUND', 'Document not found', 404);
+      throw new AppError('DOCUMENT_NOT_FOUND', 404, 'Document not found');
     }
 
     // Return cached result if already processed (avoid re-consuming free-tier quota)
@@ -32,7 +33,7 @@ exports.processOCR = async (req, res, next) => {
     // Validate MIME type (defensive — upload already validated, but check here too)
     const supportedMimes = ['image/jpeg', 'image/png', 'image/jpg', 'application/pdf'];
     if (!supportedMimes.includes(doc.mimeType)) {
-      return sendError(res, 'UNSUPPORTED_FILE_TYPE', `Unsupported file type: ${doc.mimeType}`, 422);
+      throw new AppError('UNSUPPORTED_FILE_TYPE', 422, `Unsupported file type: ${doc.mimeType}`);
     }
 
     // Run Gemini OCR — pass fileUrl, mimeType, and cloudinaryPublicId
@@ -45,13 +46,13 @@ exports.processOCR = async (req, res, next) => {
 
       switch (ocrErr.code) {
         case 'FILE_FETCH_FAILED':
-          return sendError(res, 'FILE_FETCH_FAILED', 'Failed to fetch document from storage URL — it may be expired or inaccessible', 502);
+          throw new AppError('FILE_FETCH_FAILED', 502, 'Failed to fetch document from storage URL — it may be expired or inaccessible');
         case 'UNSUPPORTED_FILE_TYPE':
-          return sendError(res, 'UNSUPPORTED_FILE_TYPE', ocrErr.message, 422);
+          throw new AppError('UNSUPPORTED_FILE_TYPE', 422, ocrErr.message);
         case 'OCR_QUOTA_EXCEEDED':
-          return sendError(res, 'OCR_QUOTA_EXCEEDED', 'Gemini API rate limit exceeded — please wait a moment and try again', 429);
+          throw new AppError('OCR_QUOTA_EXCEEDED', 429, 'Gemini API rate limit exceeded — please wait a moment and try again');
         default:
-          return sendError(res, 'OCR_SERVICE_FAILED', 'OCR processing failed — please try again', 502);
+          throw new AppError('OCR_SERVICE_FAILED', 502, 'OCR processing failed — please try again');
       }
     }
 

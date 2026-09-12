@@ -1,7 +1,8 @@
 const mongoose = require('mongoose');
 const Visit = require('../models/Visit');
 const Patient = require('../models/Patient');
-const { sendSuccess, sendError } = require('../utils/apiResponse');
+const { sendSuccess } = require('../utils/apiResponse');
+const AppError = require('../utils/AppError');
 const { ALLOWED_DEPARTMENTS } = require('../utils/constants');
 
 /**
@@ -13,20 +14,20 @@ exports.startVisit = async (req, res, next) => {
     const { patientId, department } = req.body;
 
     if (!patientId || !department) {
-      return sendError(res, 'MISSING_REQUIRED_FIELD', 'Patient ID and department are required', 400);
+      throw new AppError('MISSING_REQUIRED_FIELD', 400, 'Patient ID and department are required');
     }
 
     if (!mongoose.Types.ObjectId.isValid(patientId)) {
-      return sendError(res, 'INVALID_ID_FORMAT', 'Invalid patient ID format', 400);
+      throw new AppError('INVALID_ID_FORMAT', 400, 'Invalid patient ID format');
     }
 
     if (!ALLOWED_DEPARTMENTS.includes(department)) {
-      return sendError(res, 'INVALID_DEPARTMENT', 'Invalid department provided', 400);
+      throw new AppError('INVALID_DEPARTMENT', 400, 'Invalid department provided');
     }
 
     const patient = await Patient.findById(patientId);
     if (!patient) {
-      return sendError(res, 'PATIENT_NOT_FOUND', 'Patient not found', 404);
+      throw new AppError('PATIENT_NOT_FOUND', 404, 'Patient not found');
     }
 
     const newVisit = new Visit({
@@ -58,12 +59,12 @@ exports.getVisit = async (req, res, next) => {
     const visitId = req.params.id;
 
     if (!visitId || !mongoose.Types.ObjectId.isValid(visitId)) {
-      return sendError(res, 'INVALID_ID_FORMAT', 'Invalid visit ID format', 400);
+      throw new AppError('INVALID_ID_FORMAT', 400, 'Invalid visit ID format');
     }
 
     const visit = await Visit.findById(visitId).lean();
     if (!visit) {
-      return sendError(res, 'VISIT_NOT_FOUND', 'Visit not found', 404);
+      throw new AppError('VISIT_NOT_FOUND', 404, 'Visit not found');
     }
 
     return sendSuccess(res, {
@@ -88,12 +89,12 @@ exports.completeVisit = async (req, res, next) => {
     const visitId = req.params.id;
 
     if (!visitId || !mongoose.Types.ObjectId.isValid(visitId)) {
-      return sendError(res, 'INVALID_ID_FORMAT', 'Invalid visit ID format', 400);
+      throw new AppError('INVALID_ID_FORMAT', 400, 'Invalid visit ID format');
     }
 
     const visit = await Visit.findById(visitId);
     if (!visit) {
-      return sendError(res, 'VISIT_NOT_FOUND', 'Visit not found', 404);
+      throw new AppError('VISIT_NOT_FOUND', 404, 'Visit not found');
     }
 
     if (visit.status === 'completed') {
