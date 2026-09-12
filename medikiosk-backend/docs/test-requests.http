@@ -439,3 +439,100 @@ GET http://localhost:5000/api/patient/not-a-valid-id/documents/timeline
 Authorization: Bearer {{token}}
 
 ###
+
+# =============================================================================
+# PART 1: ABNORMAL LAB VALUE FLAGGING TESTS (Rule-based Static Table)
+# =============================================================================
+
+# 1. Lab value clearly below range (e.g. low Hemoglobin 9.8 g/dL for male)
+#    → expect 200, verify isAbnormal: true, note: null
+POST http://localhost:5000/api/document/{{lowHbDocId}}/extract
+Authorization: Bearer {{token}}
+
+###
+
+# 2. Lab value clearly within range (e.g. Hemoglobin 14.5 g/dL for male)
+#    → expect 200, verify isAbnormal: false, note: null
+POST http://localhost:5000/api/document/{{normalHbDocId}}/extract
+Authorization: Bearer {{token}}
+
+###
+
+# 3. Lab test NOT in reference table (e.g. an obscure test like "Serum Zinc")
+#    → expect 200, verify isAbnormal: null, note: "No reference range available for this test"
+POST http://localhost:5000/api/document/{{unknownLabDocId}}/extract
+Authorization: Bearer {{token}}
+
+###
+
+# 4. Value field is non-numeric text (e.g. "trace", "positive")
+#    → expect 200, verify isAbnormal: null, note: "Value could not be evaluated numerically", no crash
+POST http://localhost:5000/api/document/{{nonNumericLabDocId}}/extract
+Authorization: Bearer {{token}}
+
+###
+
+# 5. Patient with missing/invalid dateOfBirth
+#    → expect 200, verify graceful fallback to widest/adult range, no crash
+POST http://localhost:5000/api/document/{{missingDobPatientDocId}}/extract
+Authorization: Bearer {{token}}
+
+###
+
+# 6. Gender-specific test (e.g. Creatinine 1.2 mg/dL: Normal for Male [0.7-1.3], Abnormal for Female [0.5-1.1])
+#    → verify correct range applied per gender (Male: isAbnormal false, Female: isAbnormal true)
+POST http://localhost:5000/api/document/{{creatinineMaleDocId}}/extract
+Authorization: Bearer {{token}}
+
+###
+
+POST http://localhost:5000/api/document/{{creatinineFemaleDocId}}/extract
+Authorization: Bearer {{token}}
+
+###
+
+# =============================================================================
+# PART 2: FHIR-SHAPED DATA FORMATTER TESTS (GET /api/patient/:id/fhir-record)
+# =============================================================================
+
+# 1. Happy path: patient with visits, documents, lab values, diagnoses
+#    → expect 200, verify Bundle contains correctly shaped entries for Patient, Condition, Observation, AllergyIntolerance, DocumentReference
+GET http://localhost:5000/api/patient/{{patientId}}/fhir-record
+Authorization: Bearer {{token}}
+
+###
+
+# 2. Patient with zero documents/visits (newly registered)
+#    → expect 200, verify Bundle with just Patient resource, empty entry additions otherwise, no crash
+GET http://localhost:5000/api/patient/{{emptyPatientId}}/fhir-record
+Authorization: Bearer {{token}}
+
+###
+
+# 3. Invalid patientId format
+#    → expect 400 INVALID_PATIENT_ID
+GET http://localhost:5000/api/patient/not-a-valid-patient-id/fhir-record
+Authorization: Bearer {{token}}
+
+###
+
+# 4. Non-existent patientId (valid ObjectId format)
+#    → expect 404 PATIENT_NOT_FOUND
+GET http://localhost:5000/api/patient/aaaaaaaaaaaaaaaaaaaaaaaa/fhir-record
+Authorization: Bearer {{token}}
+
+###
+
+# 5. Patient with a document missing documentDate
+#    → expect 200, verify that document's DocumentReference entry is skipped gracefully with server warning log, no crash
+GET http://localhost:5000/api/patient/{{patientWithNoDocDateId}}/fhir-record
+Authorization: Bearer {{token}}
+
+###
+
+# 6. Missing/invalid JWT token
+#    → expect 401 Unauthorized
+GET http://localhost:5000/api/patient/{{patientId}}/fhir-record
+
+###
+

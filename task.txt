@@ -1,0 +1,139 @@
+Hey My name is a Mohommed So That is a Contaxt of a Our Projeact And All details are Available below so That I want To Complte My Task with defined Rules And regulation
+📋 MediKiosk Project — Context for Mohommed (GenAI Developer)
+Project Overview
+
+MediKiosk — AI-powered clinical history software platform (SIH PS 26047, Ministry of Ayush / AIIA). Patient consultation room mein jaane se pehle voice+touch se apni history batata hai, purane documents scan karta hai, AI ek structured summary bana ke doctor ko deta hai.
+
+Tech Stack (Backend)
+Framework: Express.js
+Database: MongoDB Atlas (free cloud tier, Mumbai region)
+ODM: Mongoose
+File Storage: Cloudinary (free tier — Firebase se switch kiya, billing issue ki wajah se)
+OCR/Vision: Google Gemini API (gemini-2.0-flash, via @google/generative-ai package) — Google Cloud Vision NAHI use kar rahe (billing account maangta tha)
+Auth: JWT (mock ABHA authentication — real ABDM sandbox nahi use kar rahe)
+AI Tool for coding: Antigravity (poora code isi se likha ja raha hai)
+Folder Structure (Backend)
+medikiosk-backend/
+├── src/
+│   ├── config/         (db.js, gemini.js, cloudinary.js)
+│   ├── models/          (Patient, Visit, Conversation, Document, Summary, User — Mongoose schemas)
+│   ├── controllers/
+│   ├── routes/
+│   ├── middleware/     (errorHandler.js, uploadMiddleware.js, authMiddleware.js)
+│   ├── services/       (ocrService.js, llmService.js, fhirFormatter.js, entityExtractionService.js)
+│   └── utils/           (apiResponse.js — standard response format)
+├── docs/
+│   ├── API_DOCUMENTATION.md
+│   └── test-requests.http
+Team + Task Split
+Dhruv Bhaliya (Backend) — Simple tasks: patient CRUD, profile, static data, session management
+Samir (tum) — Full-stack + GenAI: Medium + Hard tasks
+Mohommed — GenAI: Medium + Hard tasks (interconnected with Samir's work)
+Completed So Far
+✅ Task 7 — Mock ABHA Authentication (/api/auth/abha/init, /verify, /consent)
+✅ Task 8 — Document Upload (Cloudinary, /api/document/upload)
+✅ Task 9 — OCR Processing via Gemini Vision (/api/document/:id/process) — handles ~60% handwritten prescriptions well, Gemini chuna kyunki context-aware hai, traditional OCR se better
+✅ Task 10 — Entity Extraction + Timeline (/api/document/:id/extract, /api/patient/:patientId/documents/timeline) — Gemini se hi structured JSON (diagnoses, medications, labValues, dates) nikala, chronological sorting bhi implement kiya
+Remaining Hard Tasks (Mohommed + Samir)
+Conversational History Engine — Core Dialogue Manager (SOCRATES framework based follow-up questions)
+Red-Flag Detection Logic
+AYUSH Mode — Dashavidha Pariksha Flow
+Structured Summary Generator (combines conversation + OCR data)
+Summary Edit/Confirm Flow
+Voice Integration Layer (Bhashini/Web Speech API)
+Standard Conventions Followed (IMPORTANT — Mohommed ko follow karna hai)
+Error Handling: Har route try-catch mein wrapped, next(error) se centralized errorHandler.js middleware use hota hai. Kabhi bhi raw stack trace client ko nahi bhejni.
+Response Format: src/utils/apiResponse.js ka standard format:
+Success: { success: true, data: {...}, message: "..." }
+Error: { success: false, error: "ERROR_CODE", message: "human readable" }
+API Documentation: Har route complete hone ke baad docs/API_DOCUMENTATION.md mein is format mein likhna:
+   ## METHOD /route/path
+   **Description:** ...
+   **Auth Required:** Yes/No
+   **Request Body / URL Params:** ...
+   **Success Response (status):** {json example}
+   **Error Responses:** status codes + error codes
+   **Tested:** ✅/❌
+   **Notes:** ...
+Testing: Har feature ke liye Postman/Thunder Client se manually test karna — happy path + edge cases (missing fields, invalid IDs, expired sessions, API failures) — test cases docs/test-requests.http mein add karna
+Caching pattern: LLM/AI calls jo already process ho chuke hain unko dobara call nahi karna — DB mein check karo pehle (jaise OCR/extraction mein cached: true flag use kiya)
+Quota-consciousness: Gemini free-tier hai, isliye unnecessary duplicate calls avoid karna zaroori hai
+Existing MongoDB Collections (Schema Reference)
+patients — abhaNumber, name, gender, dateOfBirth, consent
+visits — patientId, department, status
+conversations — visitId, chiefComplaint, messages[], isAyushMode, redFlags[]
+documents — patientId, fileUrl, type, ocrRawText, extractedEntities, documentDate, ocrMethod
+summaries — visitId, structuredSummary, fhirFormatted, status
+
+
+Task List:- 🟢 SIMPLE (Dhruv Bhaliya)
+
+Repetitive logic, CRUD, data display — koi AI/complex logic nahi
+
+Project Setup
+Express.js server init, folder structure (routes/controllers/models), .env config, DB connection (Postgres/Supabase)
+API Doc: base URL, health-check route (GET /api/health)
+Patient Profile CRUD
+POST /api/patient/register — naya patient create (dummy fields: name, age, gender, mobile)
+GET /api/patient/:id — patient profile fetch
+PUT /api/patient/:id — profile update
+API Doc: har route ka request body + response JSON likhna
+Patient Dashboard Data
+GET /api/patient/:id/history — patient ki saari purani visits/summaries list karna (simple DB query, koi processing nahi)
+GET /api/patient/:id/documents — uploaded documents ki list (metadata: filename, date, type)
+Session/Visit Management
+POST /api/visit/start — naya OPD visit session create (patient ID + timestamp)
+GET /api/visit/:id — visit status check
+PUT /api/visit/:id/complete — visit complete mark karna
+Static/Reference Data Routes
+GET /api/languages — supported languages list (dropdown ke liye)
+GET /api/departments — OPD departments list (Ayurveda specialties, etc.)
+Basic Error Handling + Logging Middleware
+Common try-catch wrapper, standard error response format ({success, error, message})
+🟡 MEDIUM (Samir)
+
+OCR pipeline, Authentication — logic complex hai but AI-reasoning heavy nahi
+
+Mock ABHA Authentication
+POST /api/auth/abha/init — ABHA number input, dummy OTP trigger
+POST /api/auth/abha/verify — OTP verify (hardcoded "123456"), dummy profile JSON return
+POST /api/auth/consent — consent grant/save (DB flag + timestamp)
+Document Upload Endpoint
+POST /api/document/upload — file upload handle (multer middleware), storage (local/cloud bucket)
+File validation (type: image/pdf, size limit)
+OCR Processing Pipeline (Mohommed lead, tum integration)
+POST /api/document/:id/process — uploaded doc pe OCR chalana (Tesseract/Google Vision API call)
+Raw text extraction → response mein return
+Entity Extraction from OCR Text
+POST /api/document/:id/extract — OCR text se structured entities nikalna (diagnosis, medicines, dates, lab values) — NER/regex+LLM hybrid
+Chronological sorting logic (documents ko date-wise arrange karna)
+Abnormal Value Flagging
+Extracted lab values ko reference-range ke against check karna, flag out-of-range values
+Simple rule-based logic (age/gender-specific normal ranges ka static table)
+FHIR-shaped Data Formatter
+Extracted/structured data ko FHIR-resource-shaped JSON mein convert karne wala utility function
+GET /api/patient/:id/fhir-record — formatted output route
+
+For Mohommed Task:-
+
+AI-related — conversational engine, LLM orchestration, dynamic reasoning
+
+Conversational History Engine — Core Dialogue Manager
+POST /api/converse/start — new conversation session start (chief complaint input se shuru)
+POST /api/converse/next — patient ka jawab le kar LLM se next question generate karna (SOCRATES-based follow-up logic)
+State management: conversation history session mein maintain karna
+Red-Flag Detection Logic
+Real-time check on patient responses — emergency symptoms detect karne pe alert trigger
+POST /api/converse/redflag-check (ya converse/next ke response mein hi embed karo)
+AYUSH Mode — Dashavidha Pariksha Flow
+Alag dialogue branch jab department = "Ayurveda" ho
+Extended question set (Prakriti, Vikriti, Agni, etc.)
+Structured Summary Generator
+POST /api/summary/generate — conversation data + OCR-extracted document data dono ko combine karke LLM se ek clinical-format summary banwana
+Standard format enforce karna (Chief Complaint → HPI → Past History → ROS)
+Summary Edit/Confirm Flow
+PUT /api/summary/:id/edit — physician summary edit kare
+POST /api/summary/:id/confirm — final confirm, HIS mein push (mock)
+Voice Integration Layer
+Speech-to-text input handling route (POST /api/voice/transcribe) — Bhashini ya Web Speech API se aaya text backend mein process
+Text-to-speech response ke liye audio URL/base64 return
