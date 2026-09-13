@@ -5,7 +5,7 @@ const authRoutes = require('./routes/authRoutes');
 const patientRoutes = require('./routes/patientRoutes');
 const visitRoutes = require('./routes/visitRoutes');
 const documentRoutes = require('./routes/documentRoutes');
-// const conversationRoutes = require('./routes/conversationRoutes');
+const conversationRoutes = require('./routes/conversationRoutes');
 // const summaryRoutes = require('./routes/summaryRoutes');
 const referenceRoutes = require('./routes/referenceRoutes');
 
@@ -29,7 +29,7 @@ app.use('/api/patients', patientRoutes);
 app.use('/api/document', documentRoutes);
 app.use('/api/documents', documentRoutes);
 app.use('/api/visit', visitRoutes);
-// app.use('/api/conversations', conversationRoutes);
+app.use('/api/converse', conversationRoutes);
 // app.use('/api/summaries', summaryRoutes);
 app.use('/api', referenceRoutes);
 

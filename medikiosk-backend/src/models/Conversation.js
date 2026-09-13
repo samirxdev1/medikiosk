@@ -14,8 +14,9 @@ const conversationSchema = new mongoose.Schema({
     default: null
   },
   messages: [{
-    sender: { type: String },
+    role: { type: String, enum: ['system', 'assistant', 'patient'], default: 'assistant' },
     text: { type: String },
+    inputMode: { type: String, enum: ['voice', 'touch', 'system'], default: 'system' },
     timestamp: { type: Date, default: Date.now }
   }],
   isAyushMode: {
@@ -23,8 +24,14 @@ const conversationSchema = new mongoose.Schema({
     default: false
   },
   redFlags: [{
-    type: String
-  }]
+    symptom: { type: String },
+    flaggedAt: { type: Date, default: Date.now }
+  }],
+  status: {
+    type: String,
+    enum: ['in-progress', 'completed'],
+    default: 'in-progress'
+  }
 }, {
   timestamps: true
 });

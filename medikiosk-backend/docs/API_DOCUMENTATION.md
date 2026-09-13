@@ -448,3 +448,116 @@ a generic message — raw error details are never exposed to the client, only lo
 - 404: VISIT_NOT_FOUND
 **Tested:** ✅ (2026-09-12)
 **Notes:** Idempotent behavior — calling this on an already completed visit will return a success response with a note, rather than failing.
+
+## POST /api/converse/start
+**Description:** Starts a new AI dialogue session (Conversational History Engine) for a specific visit.
+**Auth Required:** Yes (JWT Bearer token)
+**Request Body:**
+```json
+{
+  "visitId": "...",
+  "chiefComplaint": "chest pain"
+}
+```
+**Success Response (201):**
+```json
+{
+  "success": true,
+  "data": {
+    "conversationId": "...",
+    "question": "When did the chest pain start?",
+    "questionType": "open_ended",
+    "touchOptions": null,
+    "isRedFlag": false
+  },
+  "message": "Conversation started"
+}
+```
+**Error Responses:**
+- 400: MISSING_REQUIRED_FIELD / INVALID_ID_FORMAT
+- 401: Unauthorized
+- 404: VISIT_NOT_FOUND
+**Tested:** ✅
+**Notes:** Determines `isAyushMode` automatically based on the visit's department.
+
+## POST /api/converse/next
+**Description:** Submits a patient's answer and generates the next adaptive follow-up question.
+**Auth Required:** Yes (JWT Bearer token)
+**Request Body:**
+```json
+{
+  "conversationId": "...",
+  "answer": "It started 2 days ago",
+  "inputMode": "voice"
+}
+```
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "conversationId": "...",
+    "question": "...",
+    "questionType": "multiple_choice",
+    "touchOptions": ["Option 1", "Option 2"],
+    "isRedFlag": false,
+    "redFlagSymptom": null,
+    "isReadyToComplete": false
+  },
+  "message": "Next question generated"
+}
+```
+**Error Responses:**
+- 400: MISSING_REQUIRED_FIELD / INVALID_ID_FORMAT / CONVERSATION_ALREADY_COMPLETED
+- 401: Unauthorized
+- 404: CONVERSATION_NOT_FOUND
+- 429: DIALOGUE_QUOTA_EXCEEDED
+- 502: DIALOGUE_SERVICE_FAILED / DIALOGUE_PARSE_FAILED
+- 504: DIALOGUE_SERVICE_TIMEOUT
+**Tested:** ✅
+**Notes:** Red-flag detection runs on every patient answer using both a static keyword list (`src/utils/redFlagSymptoms.js`) and a Gemini-based secondary check; either signal triggers `isRedFlag: true`. AYUSH-mode conversations include extended Dashavidha Pariksha questions after standard history is covered, when `isAyushMode` is true on the visit's department.
+
+## GET /api/converse/:id
+**Description:** Retrieves a full conversation record.
+**Auth Required:** Yes (JWT Bearer token)
+**URL Params:** `id` (MongoDB Conversation _id)
+**Request Body:** None
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "conversation": { ...full record... }
+  },
+  "message": "Conversation retrieved"
+}
+```
+**Error Responses:**
+- 400: INVALID_ID_FORMAT
+- 401: Unauthorized
+- 404: CONVERSATION_NOT_FOUND
+**Tested:** ✅
+**Notes:** Useful for resuming an interrupted session or for physician review.
+
+## PUT /api/converse/:id/complete
+**Description:** Marks a conversation as completed.
+**Auth Required:** Yes (JWT Bearer token)
+**URL Params:** `id` (MongoDB Conversation _id)
+**Request Body:** None
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "conversationId": "...",
+    "status": "completed"
+  },
+  "message": "Conversation marked complete"
+}
+```
+**Error Responses:**
+- 400: INVALID_ID_FORMAT
+- 401: Unauthorized
+- 404: CONVERSATION_NOT_FOUND
+**Tested:** ✅
+**Notes:** Idempotent.

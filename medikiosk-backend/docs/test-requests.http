@@ -674,3 +674,145 @@ GET http://localhost:5000/api/patient/aaaaaaaaaaaaaaaaaaaaaaaa/history
 Authorization: Bearer {{token}}
 
 ###
+
+### =============================================================================
+### PART 4: CONVERSATIONAL HISTORY ENGINE TESTS
+### =============================================================================
+# Setup: Requires {{visitId}}, {{ayushVisitId}}, {{token}}
+
+# 1. POST /converse/start with chiefComplaint "chest pain" -> expect 201, verify first question follows SOCRATES logic
+POST http://localhost:5000/api/converse/start
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "visitId": "{{visitId}}",
+  "chiefComplaint": "chest pain"
+}
+
+###
+
+# 2. POST /converse/next with a normal answer -> expect 200, next coherent question, isRedFlag: false
+POST http://localhost:5000/api/converse/next
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "conversationId": "{{conversationId}}",
+  "answer": "It started about 2 days ago.",
+  "inputMode": "voice"
+}
+
+###
+
+# 3. POST /converse/next with an answer containing an obvious red-flag keyword -> expect isRedFlag: true
+POST http://localhost:5000/api/converse/next
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "conversationId": "{{conversationId}}",
+  "answer": "I can't breathe properly and it feels like crushing chest pain.",
+  "inputMode": "voice"
+}
+
+###
+
+# 4. POST /converse/next repeated 8-10 times simulating a full conversation -> verify eventually isReadyToComplete becomes true
+# (Run this multiple times in Postman/REST client manually)
+POST http://localhost:5000/api/converse/next
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "conversationId": "{{conversationId}}",
+  "answer": "No, I don't have any other symptoms.",
+  "inputMode": "touch"
+}
+
+###
+
+# 5. Test with a Visit where department.isAyush is true -> verify AYUSH-specific questions appear later
+POST http://localhost:5000/api/converse/start
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "visitId": "{{ayushVisitId}}",
+  "chiefComplaint": "joint pain"
+}
+
+###
+
+# 6. Test with a Visit where department.isAyush is false -> verify NO AYUSH questions appear
+# (Tested by continuing conversation started in Test 1)
+
+###
+
+# 7. Invalid/missing visitId on /start -> expect 400/404 appropriately
+POST http://localhost:5000/api/converse/start
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "chiefComplaint": "chest pain"
+}
+
+###
+
+# 8. Invalid conversationId on /next -> expect 404 CONVERSATION_NOT_FOUND
+POST http://localhost:5000/api/converse/next
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "conversationId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+  "answer": "I feel fine.",
+  "inputMode": "voice"
+}
+
+###
+
+# 9. Call /next on an already-completed conversation -> expect 400 CONVERSATION_ALREADY_COMPLETED
+POST http://localhost:5000/api/converse/next
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "conversationId": "{{completedConversationId}}",
+  "answer": "Test.",
+  "inputMode": "voice"
+}
+
+###
+
+# 10. Simulate Gemini failure (temporarily break API key) mid-conversation -> expect 502, confirm data safety
+# (Change GEMINI_API_KEY in .env, restart server, run this request, check DB for saved answer)
+POST http://localhost:5000/api/converse/next
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "conversationId": "{{conversationId}}",
+  "answer": "This answer should be saved even if AI fails.",
+  "inputMode": "voice"
+}
+
+###
+
+# 11. GET /converse/:id -> expect 200, full conversation record returned correctly
+GET http://localhost:5000/api/converse/{{conversationId}}
+Authorization: Bearer {{token}}
+
+###
+
+# 12. PUT /converse/:id/complete called twice -> expect idempotent 200 both times
+PUT http://localhost:5000/api/converse/{{conversationId}}/complete
+Authorization: Bearer {{token}}
+
+###
+PUT http://localhost:5000/api/converse/{{conversationId}}/complete
+Authorization: Bearer {{token}}
+
+###
+
