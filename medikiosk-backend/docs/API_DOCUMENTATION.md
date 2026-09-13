@@ -372,7 +372,7 @@ a generic message — raw error details are never exposed to the client, only lo
 ```json
 {
   "patientId": "...",
-  "department": "General Medicine"
+  "department": "general-medicine"
 }
 ```
 **Success Response (201):**
@@ -382,7 +382,7 @@ a generic message — raw error details are never exposed to the client, only lo
   "data": {
     "visitId": "...",
     "patientId": "...",
-    "department": "General Medicine",
+    "department": "general-medicine",
     "status": "in-progress",
     "startedAt": "2026-09-12T10:00:00.000Z"
   },
@@ -395,8 +395,8 @@ a generic message — raw error details are never exposed to the client, only lo
 - 400: INVALID_DEPARTMENT
 - 401: Unauthorized
 - 404: PATIENT_NOT_FOUND
-**Tested:** ✅ (2026-09-12)
-**Notes:** Allowed department values are defined in constants.js (e.g. General Medicine, Ayurveda, Pediatrics, Orthopedics, Cardiology, Dermatology, Gynecology, Neurology, Oncology, Ophthalmology, Psychiatry, Urology).
+**Tested:** ✅ (2026-09-13)
+**Notes:** The `department` field must be a valid department **code** from the DEPARTMENTS array in constants.js. Valid codes: `general-medicine`, `pediatrics`, `orthopedics`, `cardiology`, `dermatology`, `gynecology`, `neurology`, `oncology`, `ophthalmology`, `psychiatry`, `urology`, `ayurveda-general`, `ayurveda-panchakarma`, `ayurveda-shalya`, `ayurveda-prasuti`. Ayurveda codes (isAyush: true) trigger AYUSH-specific conversation flow in the Conversational History Engine.
 
 ## GET /api/visit/:id
 **Description:** Retrieves a visit by ID.
@@ -410,7 +410,7 @@ a generic message — raw error details are never exposed to the client, only lo
   "data": {
     "visitId": "...",
     "patientId": "...",
-    "department": "General Medicine",
+    "department": "general-medicine",
     "status": "in-progress",
     "startedAt": "2026-09-12T10:00:00.000Z",
     "completedAt": null

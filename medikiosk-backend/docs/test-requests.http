@@ -96,7 +96,7 @@ Authorization: Bearer {{token}}
 ### Document Upload Test Cases
 
 # 1. Happy path: valid JPEG under 5MB
-POST http://localhost:5000/api/documents/upload
+POST http://localhost:5000/api/document/upload
 Authorization: Bearer {{token}}
 Content-Type: multipart/form-data; boundary=WebAppBoundary
 
@@ -118,7 +118,7 @@ Content-Type: image/jpeg
 ###
 
 # 2. Happy path: valid PDF under 5MB
-POST http://localhost:5000/api/documents/upload
+POST http://localhost:5000/api/document/upload
 Authorization: Bearer {{token}}
 Content-Type: multipart/form-data; boundary=WebAppBoundary
 
@@ -140,7 +140,7 @@ Content-Type: application/pdf
 ###
 
 # 3. No file attached -> expect 400 NO_FILE_PROVIDED
-POST http://localhost:5000/api/documents/upload
+POST http://localhost:5000/api/document/upload
 Authorization: Bearer {{token}}
 Content-Type: multipart/form-data; boundary=WebAppBoundary
 
@@ -157,7 +157,7 @@ prescription
 ###
 
 # 4. Invalid file type (.exe) -> expect 400 INVALID_FILE_TYPE
-POST http://localhost:5000/api/documents/upload
+POST http://localhost:5000/api/document/upload
 Authorization: Bearer {{token}}
 Content-Type: multipart/form-data; boundary=WebAppBoundary
 
@@ -179,7 +179,7 @@ Content-Type: application/x-msdownload
 ###
 
 # 5. Oversized file (>5MB) -> expect 413 FILE_TOO_LARGE
-POST http://localhost:5000/api/documents/upload
+POST http://localhost:5000/api/document/upload
 Authorization: Bearer {{token}}
 Content-Type: multipart/form-data; boundary=WebAppBoundary
 
@@ -201,7 +201,7 @@ Content-Type: image/jpeg
 ###
 
 # 6. Missing patientId -> expect 400 INVALID_PATIENT_ID
-POST http://localhost:5000/api/documents/upload
+POST http://localhost:5000/api/document/upload
 Authorization: Bearer {{token}}
 Content-Type: multipart/form-data; boundary=WebAppBoundary
 
@@ -219,7 +219,7 @@ Content-Type: image/jpeg
 ###
 
 # 7. Invalid documentType (e.g. "xyz") -> expect 400 INVALID_DOCUMENT_TYPE
-POST http://localhost:5000/api/documents/upload
+POST http://localhost:5000/api/document/upload
 Authorization: Bearer {{token}}
 Content-Type: multipart/form-data; boundary=WebAppBoundary
 
@@ -241,7 +241,7 @@ Content-Type: image/jpeg
 ###
 
 # 8. Missing/invalid JWT token -> expect 401 Unauthorized
-POST http://localhost:5000/api/documents/upload
+POST http://localhost:5000/api/document/upload
 Content-Type: multipart/form-data; boundary=WebAppBoundary
 
 --WebAppBoundary
@@ -263,7 +263,7 @@ Content-Type: image/jpeg
 
 # 9. Cloudinary misconfiguration (wrong API secret temporarily) -> expect 502 STORAGE_UPLOAD_FAILED
 # Note: Manually corrupt CLOUDINARY_API_SECRET in .env before testing
-POST http://localhost:5000/api/documents/upload
+POST http://localhost:5000/api/document/upload
 Authorization: Bearer {{token}}
 Content-Type: multipart/form-data; boundary=WebAppBoundary
 
@@ -296,56 +296,56 @@ Content-Type: image/jpeg
 ###
 
 # 1. Happy path: clear printed document (JPEG) → expect 200, ocrRawText populated
-POST http://localhost:5000/api/documents/{{documentId}}/process
+POST http://localhost:5000/api/document/{{documentId}}/process
 Authorization: Bearer {{token}}
 
 ###
 
 # 2. Handwriting test: handwritten prescription image → expect 200, review text quality
-POST http://localhost:5000/api/documents/{{handwrittenDocumentId}}/process
+POST http://localhost:5000/api/document/{{handwrittenDocumentId}}/process
 Authorization: Bearer {{token}}
 
 ###
 
 # 3. Cache hit: call /process again on same document → expect 200, cached: true
-POST http://localhost:5000/api/documents/{{documentId}}/process
+POST http://localhost:5000/api/document/{{documentId}}/process
 Authorization: Bearer {{token}}
 
 ###
 
 # 4. PDF document → expect 200 (Gemini handles PDFs natively, no separate branch needed)
-POST http://localhost:5000/api/documents/{{pdfDocumentId}}/process
+POST http://localhost:5000/api/document/{{pdfDocumentId}}/process
 Authorization: Bearer {{token}}
 
 ###
 
 # 5. Invalid document ID format → expect 400 INVALID_DOCUMENT_ID
-POST http://localhost:5000/api/documents/not-a-real-id/process
+POST http://localhost:5000/api/document/not-a-real-id/process
 Authorization: Bearer {{token}}
 
 ###
 
 # 6. Valid ObjectId format but non-existent document → expect 404 DOCUMENT_NOT_FOUND
-POST http://localhost:5000/api/documents/aaaaaaaaaaaaaaaaaaaaaaaa/process
+POST http://localhost:5000/api/document/aaaaaaaaaaaaaaaaaaaaaaaa/process
 Authorization: Bearer {{token}}
 
 ###
 
 # 7. Blank/unclear image (upload a plain white image first, then use its ID)
 #    → expect 200 with minimal/empty ocrRawText, NOT an error
-POST http://localhost:5000/api/documents/{{blankImageDocumentId}}/process
+POST http://localhost:5000/api/document/{{blankImageDocumentId}}/process
 Authorization: Bearer {{token}}
 
 ###
 
 # 8. Missing/invalid JWT token → expect 401 Unauthorized
-POST http://localhost:5000/api/documents/{{documentId}}/process
+POST http://localhost:5000/api/document/{{documentId}}/process
 
 ###
 
 # 9. Simulate Gemini misconfiguration (temporarily set GEMINI_API_KEY=invalid in .env)
 #    → expect 502 OCR_SERVICE_FAILED, server must NOT crash
-POST http://localhost:5000/api/documents/{{documentId}}/process
+POST http://localhost:5000/api/document/{{documentId}}/process
 Authorization: Bearer {{token}}
 
 ###
@@ -353,7 +353,7 @@ Authorization: Bearer {{token}}
 # 10. Broken Cloudinary URL (manually corrupt fileUrl in MongoDB for testing)
 #     → expect 502 FILE_FETCH_FAILED
 #     (Set a document's fileUrl to "https://invalid.example.com/broken.jpg" in MongoDB Compass)
-POST http://localhost:5000/api/documents/{{brokenUrlDocumentId}}/process
+POST http://localhost:5000/api/document/{{brokenUrlDocumentId}}/process
 Authorization: Bearer {{token}}
 
 ###
@@ -582,7 +582,19 @@ Content-Type: application/json
 
 {
   "patientId": "{{patientId}}",
-  "department": "General Medicine"
+  "department": "general-medicine"
+}
+
+###
+
+# 7b. POST /visit/start with Ayurveda department -> expect 201, use visitId for AYUSH conversation test
+POST http://localhost:5000/api/visit/start
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "patientId": "{{patientId}}",
+  "department": "ayurveda-general"
 }
 
 ###
@@ -617,7 +629,7 @@ Content-Type: application/json
 
 {
   "patientId": "aaaaaaaaaaaaaaaaaaaaaaaa",
-  "department": "General Medicine"
+  "department": "general-medicine"
 }
 
 ###
@@ -1059,7 +1071,7 @@ Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
-  "text": "A".repeat(2001),
+  "text": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
   "languageCode": "en-IN"
 }
 

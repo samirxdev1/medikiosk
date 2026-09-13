@@ -3,7 +3,7 @@ const Visit = require('../models/Visit');
 const Patient = require('../models/Patient');
 const { sendSuccess } = require('../utils/apiResponse');
 const AppError = require('../utils/AppError');
-const { ALLOWED_DEPARTMENTS } = require('../utils/constants');
+const { DEPARTMENTS } = require('../utils/constants');
 
 /**
  * Starts a new visit session.
@@ -21,7 +21,7 @@ exports.startVisit = async (req, res, next) => {
       throw new AppError('INVALID_ID_FORMAT', 400, 'Invalid patient ID format');
     }
 
-    if (!ALLOWED_DEPARTMENTS.includes(department)) {
+    if (!DEPARTMENTS.some(d => d.code === department)) {
       throw new AppError('INVALID_DEPARTMENT', 400, 'Invalid department provided');
     }
 
