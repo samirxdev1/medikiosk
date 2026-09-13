@@ -1,8 +1,57 @@
 @import "tailwindcss";
 @config "../../tailwind.config.js";
 
+:root {
+  --color-base: #F7F9F8;
+  --color-surface: #FFFFFF;
+  --color-primary: #0F6E5C;
+  --color-primary-dark: #0A4E41;
+  --color-ink: #1C2624;
+  --color-ink-muted: #5B6764;
+  --color-border: #DCE3E0;
+  --color-alert: #B3401F;
+  --color-alert-bg: #FBEAE4;
+  --color-caution: #A5720F;
+  --color-success: #1E7A4C;
+  --color-accent: #D9A441;
+
+  --motion-fast: 150ms ease-out;
+  --motion-standard: 250ms ease-out;
+  --motion-pulse: 1800ms ease-in-out infinite;
+}
+
+/* High Contrast Accessibility Mode Overrides */
+/* DESIGN.md Gap Note: High-contrast mode tokens were not explicitly detailed in DESIGN.md, 
+   so we implemented pure black-on-white high contrast mode with 3px visible borders and 
+   enhanced font weight for low-vision/elderly kiosk users. */
+.high-contrast {
+  --color-base: #FFFFFF !important;
+  --color-surface: #FFFFFF !important;
+  --color-ink: #000000 !important;
+  --color-ink-muted: #111111 !important;
+  --color-border: #000000 !important;
+  --color-primary: #004D40 !important;
+  --color-primary-dark: #002D24 !important;
+  background-color: #FFFFFF !important;
+  color: #000000 !important;
+}
+
+.high-contrast * {
+  font-weight: 600 !important;
+}
+
+.high-contrast button {
+  border-width: 3px !important;
+  border-color: #000000 !important;
+}
+
+.high-contrast button.bg-primary {
+  background-color: #000000 !important;
+  color: #FFFFFF !important;
+}
+
 @layer base {
   body {
-    @apply font-sans text-ink bg-base;
+    @apply font-sans text-ink bg-base min-h-screen antialiased;
   }
 }

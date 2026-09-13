@@ -1,9 +1,13 @@
 import React from 'react';
 
-const KioskLayout = ({ children }) => {
+/**
+ * KioskLayout wraps patient-facing screens in a centered, single-column landscape kiosk view
+ * per DESIGN.md Section 4 layout principles.
+ */
+const KioskLayout = ({ children, className = '' }) => {
   return (
-    <div className="min-h-screen bg-base flex flex-col items-center justify-center p-8 sm:p-12">
-      <div className="w-full max-w-[560px] flex flex-col">
+    <div className="min-h-screen bg-base text-ink flex flex-col justify-between items-center p-6 sm:p-10 md:p-12 relative select-none">
+      <div className={`w-full max-w-[760px] mx-auto flex flex-col items-center flex-1 justify-center ${className}`}>
         {children}
       </div>
     </div>

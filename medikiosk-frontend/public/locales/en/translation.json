@@ -1,10 +1,18 @@
 {
   "welcome": {
-    "headline": "Welcome",
-    "subtext": "We will ask a few simple questions about your health before you meet the doctor.",
-    "startButton": "Start My Check-In",
-    "voicePrompt": "Or tap to speak instead",
-    "helpText": "Need help? Ask any hospital staff member nearby.",
-    "languageLabel": "Choose your language"
+    "headline": "MediKiosk",
+    "subtext": "Welcome. Please select your language to begin.",
+    "selectLanguagePrompt": "Tap your language below",
+    "startButton": "Start",
+    "startButtonDisabled": "Please select a language above to continue",
+    "readAloud": "Listen to welcome message",
+    "audioPlaying": "Playing welcome message...",
+    "audioUnavailable": "Audio is temporarily unavailable",
+    "highContrast": "High Contrast",
+    "normalContrast": "Standard Contrast",
+    "retryButton": "Try Again",
+    "errorLoading": "Unable to load languages. Please try again.",
+    "emptyLanguages": "No languages available. Please ask hospital staff for assistance.",
+    "helpText": "Need help? Ask any hospital staff member nearby."
   }
 }
