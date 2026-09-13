@@ -561,3 +561,172 @@ a generic message — raw error details are never exposed to the client, only lo
 - 404: CONVERSATION_NOT_FOUND
 **Tested:** ✅
 **Notes:** Idempotent.
+
+## POST /api/summary/generate
+**Description:** Generates a new structured summary synthesizing the clinical conversation and extracted document entities into a cohesive report via Gemini. Regenerates automatically if conversation/documents were updated after the last generation; otherwise returns cached result.
+**Auth Required:** Yes (JWT Bearer token)
+**Request Body:**
+```json
+{
+  "visitId": "..."
+}
+```
+**Success Response (201 for new, 200 for cached):**
+```json
+{
+  "success": true,
+  "data": {
+    "summaryId": "...",
+    "structuredSummary": {
+      "chiefComplaint": "chest pain",
+      "hpi": "...",
+      "pastMedicalSurgical": "...",
+      "drugAllergy": "...",
+      "family": "...",
+      "personal": "...",
+      "reviewOfSystems": "...",
+      "priorInvestigationsSummary": "..."
+    },
+    "status": "draft",
+    "cached": false
+  },
+  "message": "Summary generated"
+}
+```
+**Error Responses:**
+- 400: MISSING_REQUIRED_FIELD / INVALID_ID_FORMAT / CONVERSATION_NOT_COMPLETED
+- 401: Unauthorized
+- 404: VISIT_NOT_FOUND / CONVERSATION_NOT_FOUND
+- 429: SUMMARY_QUOTA_EXCEEDED
+- 502: SUMMARY_PARSE_FAILED
+- 504: SUMMARY_SERVICE_TIMEOUT
+**Tested:** ✅
+**Notes:** Combines completed conversation + all extracted document entities into one synthesized clinical summary via Gemini. Regenerates automatically if conversation/documents were updated after the last generation; otherwise returns cached result.
+
+## GET /api/summary/:id
+**Description:** Retrieves a full summary record.
+**Auth Required:** Yes (JWT Bearer token)
+**URL Params:** `id` (MongoDB Summary _id)
+**Request Body:** None
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "summary": { ...full record... }
+  },
+  "message": "Summary retrieved"
+}
+```
+**Error Responses:**
+- 400: INVALID_ID_FORMAT
+- 401: Unauthorized
+- 404: SUMMARY_NOT_FOUND
+**Tested:** ✅
+
+## PUT /api/summary/:id/edit
+**Description:** Edits a summary (physician action). Allows partial updates to the `structuredSummary` field.
+**Auth Required:** Yes (JWT Bearer token)
+**URL Params:** `id` (MongoDB Summary _id)
+**Request Body:**
+```json
+{
+  "structuredSummary": {
+    "hpi": "Updated HPI..."
+  }
+}
+```
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "summaryId": "...",
+    "structuredSummary": { ...updated fields merged... },
+    "editedByPhysician": true
+  },
+  "message": "Summary updated"
+}
+```
+**Error Responses:**
+- 400: INVALID_ID_FORMAT
+- 401: Unauthorized
+- 404: SUMMARY_NOT_FOUND
+**Tested:** ✅
+**Notes:** Sets `editedByPhysician: true`. In a full system, this would require a physician role (for hackathon scope, any authenticated request can edit).
+
+## POST /api/summary/:id/confirm
+**Description:** Confirms the summary and triggers HIS push.
+**Auth Required:** Yes (JWT Bearer token)
+**URL Params:** `id` (MongoDB Summary _id)
+**Request Body:** None
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "summaryId": "...",
+    "status": "confirmed"
+  },
+  "message": "Summary confirmed and pushed to HIS (simulated)"
+}
+```
+**Error Responses:**
+- 400: INVALID_ID_FORMAT
+- 401: Unauthorized
+- 404: SUMMARY_NOT_FOUND
+**Tested:** ✅
+**Notes:** Idempotent. HIS push is simulated via console log for hackathon scope — no real hospital information system integration exists yet.
+
+## POST /api/voice/transcribe
+**Description:** Converts spoken patient audio into text using Sarvam.ai. 
+**Auth Required:** Yes (JWT Bearer token)
+**Request Body:** multipart/form-data
+- `audio`: binary (wav/mpeg/mp3/webm, max 10MB)
+- `languageCode`: string (e.g., "hi-IN", "en-IN")
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "transcribedText": "Mujhe do din se bukhar hai"
+  },
+  "message": "Transcription completed"
+}
+```
+**Error Responses:**
+- 400: NO_AUDIO_PROVIDED / INVALID_AUDIO_FORMAT / MISSING_LANGUAGE_CODE
+- 401: Unauthorized
+- 413: AUDIO_TOO_LARGE
+- 502: TRANSCRIPTION_SERVICE_FAILED
+**Tested:** ✅
+**Notes:** Standalone STT utility — frontend should take the returned `transcribedText` and pass it as the `answer` field to `POST /api/converse/next` separately. Returns a 200 with empty string if audio is silent.
+
+## POST /api/voice/synthesize
+**Description:** Converts AI question text into speech audio via `node-gtts`.
+**Auth Required:** Yes (JWT Bearer token)
+**Request Body:**
+```json
+{
+  "text": "How can I help you today?",
+  "languageCode": "en"
+}
+```
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "audioBase64": "SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2Zj...",
+    "fallbackUsed": false,
+    "actualLanguageUsed": "en"
+  },
+  "message": "Speech synthesized"
+}
+```
+**Error Responses:**
+- 400: MISSING_REQUIRED_FIELD / TEXT_TOO_LONG
+- 401: Unauthorized
+- 502: SYNTHESIS_SERVICE_FAILED
+**Tested:** ✅
+**Notes:** Uses node-gtts (free, no API key). Gujarati is not natively supported — falls back to Hindi/English with `fallbackUsed: true` in response. Audio returned as base64 to keep consistent JSON response shape across the API (trade-off is larger payload size compared to direct binary streaming).

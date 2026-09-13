@@ -21,6 +21,14 @@ const summarySchema = new mongoose.Schema({
     type: mongoose.Schema.Types.Mixed,
     default: null
   },
+  editedByPhysician: {
+    type: Boolean,
+    default: false
+  },
+  generatedAt: {
+    type: Date,
+    default: null
+  },
   status: {
     type: String,
     enum: ['draft', 'confirmed', 'exported'],

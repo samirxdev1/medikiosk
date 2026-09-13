@@ -6,7 +6,8 @@ const patientRoutes = require('./routes/patientRoutes');
 const visitRoutes = require('./routes/visitRoutes');
 const documentRoutes = require('./routes/documentRoutes');
 const conversationRoutes = require('./routes/conversationRoutes');
-// const summaryRoutes = require('./routes/summaryRoutes');
+const summaryRoutes = require('./routes/summaryRoutes');
+const voiceRoutes = require('./routes/voiceRoutes');
 const referenceRoutes = require('./routes/referenceRoutes');
 
 // Middleware imports
@@ -30,7 +31,8 @@ app.use('/api/document', documentRoutes);
 app.use('/api/documents', documentRoutes);
 app.use('/api/visit', visitRoutes);
 app.use('/api/converse', conversationRoutes);
-// app.use('/api/summaries', summaryRoutes);
+app.use('/api/summary', summaryRoutes);
+app.use('/api/voice', voiceRoutes);
 app.use('/api', referenceRoutes);
 
 // ─── Health Check ────────────────────────────────────────────────────────────

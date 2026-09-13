@@ -816,3 +816,266 @@ Authorization: Bearer {{token}}
 
 ###
 
+### =============================================================================
+### PART 5: STRUCTURED SUMMARY GENERATOR TESTS
+### =============================================================================
+# Setup: Requires {{visitId}} (with a COMPLETED conversation and processed docs), 
+# {{incompleteVisitId}} (with an in-progress conversation), and {{token}}.
+
+# 1. POST /generate for a visit with completed conversation + processed documents
+POST http://localhost:5000/api/summary/generate
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "visitId": "{{visitId}}"
+}
+
+###
+
+# 2. POST /generate again immediately (no new data) -> expect 200 with cached: true
+POST http://localhost:5000/api/summary/generate
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "visitId": "{{visitId}}"
+}
+
+###
+
+# 3. POST /generate for a visit with an INCOMPLETE conversation -> expect 400 CONVERSATION_NOT_COMPLETED
+POST http://localhost:5000/api/summary/generate
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "visitId": "{{incompleteVisitId}}"
+}
+
+###
+
+# 4. POST /generate, edit a Document's extraction (manually in DB), then POST /generate again
+# -> expect regeneration (cached: false)
+POST http://localhost:5000/api/summary/generate
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "visitId": "{{visitId}}"
+}
+
+###
+
+# 5. GET /summary/:id for existing summary -> expect 200, correct data
+GET http://localhost:5000/api/summary/{{summaryId}}
+Authorization: Bearer {{token}}
+
+###
+
+# 6. GET /summary/:id for non-existent -> expect 404
+GET http://localhost:5000/api/summary/aaaaaaaaaaaaaaaaaaaaaaaa
+Authorization: Bearer {{token}}
+
+###
+
+# 7. PUT /summary/:id/edit with partial fields (e.g., only hpi) -> expect 200, verify OTHER fields remain unchanged
+PUT http://localhost:5000/api/summary/{{summaryId}}/edit
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "structuredSummary": {
+    "hpi": "Physician edited history of present illness..."
+  }
+}
+
+###
+
+# 8. POST /summary/:id/confirm -> expect 200, status becomes "confirmed", check console for mock HIS push log
+POST http://localhost:5000/api/summary/{{summaryId}}/confirm
+Authorization: Bearer {{token}}
+
+###
+
+# 9. POST /summary/:id/confirm called again -> expect idempotent 200, no error
+POST http://localhost:5000/api/summary/{{summaryId}}/confirm
+Authorization: Bearer {{token}}
+
+###
+
+# 10. Simulate Gemini failure during /generate -> expect 502, confirm no partial/corrupt Summary record saved
+# (Temporarily corrupt GEMINI_API_KEY in .env, then run this)
+POST http://localhost:5000/api/summary/generate
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "visitId": "{{visitId}}"
+}
+
+###
+
+# 11. Missing/invalid JWT on any of the 4 routes -> expect 401
+GET http://localhost:5000/api/summary/{{summaryId}}
+
+###
+
+### =============================================================================
+### PART 6: VOICE INTEGRATION LAYER TESTS
+### =============================================================================
+# Setup: Requires a valid {{token}}. For audio file testing, use Postman directly
+# since `.http` format does not natively support robust binary form-data attachments.
+
+# 1. POST /transcribe with a clear English voice recording -> expect 200, verify text
+# (Requires Postman: form-data, key "audio" = file, key "languageCode" = "en-IN")
+POST http://localhost:5000/api/voice/transcribe
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=WebAppBoundary
+
+--WebAppBoundary
+Content-Disposition: form-data; name="languageCode"
+
+en-IN
+--WebAppBoundary
+Content-Disposition: form-data; name="audio"; filename="test_en.webm"
+Content-Type: audio/webm
+
+< ./test_en.webm
+--WebAppBoundary--
+
+###
+
+# 2. POST /transcribe with a Hindi voice recording -> expect 200, verify Hindi text
+# (Requires Postman with Hindi audio file)
+
+###
+
+# 3. POST /transcribe with no audio file -> expect 400 NO_AUDIO_PROVIDED
+POST http://localhost:5000/api/voice/transcribe
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=WebAppBoundary
+
+--WebAppBoundary
+Content-Disposition: form-data; name="languageCode"
+
+en-IN
+--WebAppBoundary--
+
+###
+
+# 4. POST /transcribe with invalid file type -> expect 400 INVALID_AUDIO_FORMAT
+POST http://localhost:5000/api/voice/transcribe
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=WebAppBoundary
+
+--WebAppBoundary
+Content-Disposition: form-data; name="languageCode"
+
+en-IN
+--WebAppBoundary
+Content-Disposition: form-data; name="audio"; filename="document.txt"
+Content-Type: text/plain
+
+< ./document.txt
+--WebAppBoundary--
+
+###
+
+# 5. POST /transcribe with missing languageCode -> expect 400 MISSING_LANGUAGE_CODE
+POST http://localhost:5000/api/voice/transcribe
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=WebAppBoundary
+
+--WebAppBoundary
+Content-Disposition: form-data; name="audio"; filename="test_en.webm"
+Content-Type: audio/webm
+
+< ./test_en.webm
+--WebAppBoundary--
+
+###
+
+# 6. POST /transcribe with silent/blank audio -> expect 200 with empty transcribedText
+# (Requires Postman with silent audio file)
+
+###
+
+# 7. Simulate Sarvam API failure -> expect 502 TRANSCRIPTION_SERVICE_FAILED
+# (Temporarily mess up SARVAM_API_KEY in .env, restart, test, revert)
+
+###
+
+# 8. POST /synthesize with English text -> expect 200, verify audioBase64
+POST http://localhost:5000/api/voice/synthesize
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "text": "Hello, how can I assist you today?",
+  "languageCode": "en-IN"
+}
+
+###
+
+# 9. POST /synthesize with Hindi text -> expect 200, verify Hindi pronunciation
+POST http://localhost:5000/api/voice/synthesize
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "text": "Namaste, main aapki kaise madad kar sakta hoon?",
+  "languageCode": "hi-IN"
+}
+
+###
+
+# 10. POST /synthesize with Gujarati languageCode -> expect 200, fallbackUsed: true
+POST http://localhost:5000/api/voice/synthesize
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "text": "Su mane madhad kari shako cho?",
+  "languageCode": "gu-IN"
+}
+
+###
+
+# 11. POST /synthesize with missing text field -> expect 400 MISSING_REQUIRED_FIELD
+POST http://localhost:5000/api/voice/synthesize
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "languageCode": "en-IN"
+}
+
+###
+
+# 12. POST /synthesize with excessively long text -> expect 400 TEXT_TOO_LONG
+POST http://localhost:5000/api/voice/synthesize
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "text": "A".repeat(2001),
+  "languageCode": "en-IN"
+}
+
+###
+
+# 13. Check server temp directory after synthesize -> manually confirm no orphaned files
+
+###
+
+# 14. Missing/invalid JWT -> expect 401
+POST http://localhost:5000/api/voice/synthesize
+Content-Type: application/json
+
+{
+  "text": "Test",
+  "languageCode": "en-IN"
+}
+
+###
