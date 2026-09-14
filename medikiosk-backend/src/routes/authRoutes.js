@@ -1,6 +1,13 @@
 const express = require('express');
 const { body, validationResult } = require('express-validator');
-const { initAbhaAuth, verifyAbhaAuth, updateConsent } = require('../controllers/authController');
+const {
+  initAbhaAuth,
+  verifyAbhaAuth,
+  initAadhaarAuth,
+  verifyAadhaarAuth,
+  updateConsent,
+  logout
+} = require('../controllers/authController');
 const { protect } = require('../middleware/authMiddleware');
 const { sendError } = require('../utils/apiResponse');
 
@@ -37,6 +44,33 @@ router.post(
 );
 
 router.post(
+  '/aadhaar/init',
+  [
+    body('aadhaarNumber')
+      .notEmpty().withMessage('aadhaarNumber is required')
+      .custom((val) => {
+        const cleaned = String(val).replace(/\s+/g, '');
+        if (!/^\d{12}$/.test(cleaned)) {
+          throw new Error('Invalid Aadhaar number format. Expected 12 digits');
+        }
+        return true;
+      })
+  ],
+  validate,
+  initAadhaarAuth
+);
+
+router.post(
+  '/aadhaar/verify',
+  [
+    body('txnId').notEmpty().withMessage('txnId is required').isUUID().withMessage('txnId must be a valid UUID'),
+    body('otp').notEmpty().withMessage('otp is required').isString().withMessage('otp must be a string')
+  ],
+  validate,
+  verifyAadhaarAuth
+);
+
+router.post(
   '/consent',
   protect,
   [
@@ -45,6 +79,12 @@ router.post(
   ],
   validate,
   updateConsent
+);
+
+router.post(
+  '/logout',
+  protect,
+  logout
 );
 
 module.exports = router;

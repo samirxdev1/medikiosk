@@ -9,12 +9,17 @@ i18n
   .use(initReactI18next)
   .init({
     fallbackLng: 'en',
+    detection: {
+      order: ['sessionStorage', 'navigator', 'htmlTag'],
+      caches: ['sessionStorage'],
+      lookupSessionStorage: 'i18nextLng',
+    },
     backend: {
       loadPath: '/locales/{{lng}}/{{ns}}.json',
     },
     interpolation: {
       escapeValue: false,
-    }
+    },
   });
 
 export default i18n;

@@ -1,9 +1,17 @@
 const express = require('express');
 const { getPatientTimeline } = require('../controllers/documentController');
-const { getPatientFhirRecord, getPatientHistory, getPatientDocuments } = require('../controllers/patientController');
+const {
+  getPatientFhirRecord,
+  getPatientHistory,
+  getPatientDocuments,
+  registerNewPatient
+} = require('../controllers/patientController');
 const { protect } = require('../middleware/authMiddleware');
 
 const router = express.Router();
+
+// POST /api/patient/register-new (unprotected)
+router.post('/register-new', registerNewPatient);
 
 // GET /api/patient/:id/fhir-record
 router.get('/:id/fhir-record', protect, getPatientFhirRecord);

@@ -73,14 +73,14 @@ a generic message — raw error details are never exposed to the client, only lo
 - 400: Invalid ABHA number format
 - 400: Missing abhaNumber field
 **Tested:** ✅ (manually via Postman on 2026-09-11)
-**Notes:** Mock OTP is hardcoded as "123456" for demo purposes
+**Notes:** Mock OTP is now randomly generated per request and logged to server console for testing (no longer a fixed value)
 
 ## POST /api/auth/abha/verify
 **Description:** Verifies mock ABHA OTP and generates a JWT token for the patient session
 **Auth Required:** No
 **Request Body:**
 ```json
-{ "txnId": "uuid", "otp": "123456" }
+{ "txnId": "uuid", "otp": "random-6-digit-otp" }
 ```
 **Success Response (200):**
 ```json
@@ -105,7 +105,112 @@ a generic message — raw error details are never exposed to the client, only lo
 - 401: Incorrect OTP
 - 410: OTP has expired
 **Tested:** ✅ (manually via Postman on 2026-09-11)
-**Notes:** Creates a dummy patient if one doesn't exist for the ABHA number.
+**Notes:** Creates a dummy patient if one doesn't exist for the ABHA number. Mock OTP is now randomly generated per request and logged to server console for testing (no longer a fixed value).
+
+## POST /api/auth/aadhaar/init
+**Description:** Initiates mock Aadhaar authentication by validating 12-digit Aadhaar format and generating a random mock OTP
+**Auth Required:** No
+**Request Body:**
+```json
+{ "aadhaarNumber": "1234 5678 9012" }
+```
+**Success Response (200):**
+```json
+{ "success": true, "data": { "txnId": "uuid" }, "message": "OTP sent" }
+```
+**Error Responses:**
+- 400: Missing aadhaarNumber field
+- 400: Invalid Aadhaar number format. Expected 12 digits
+**Tested:** ✅ (tested via automated node script on 2026-09-14)
+**Notes:** Mock OTP is randomly generated per request and logged to server console for testing (`[MOCK OTP] For txnId ...: ...`). Spaces in input are cleaned before processing.
+
+## POST /api/auth/aadhaar/verify
+**Description:** Verifies mock Aadhaar OTP and generates a JWT token for the patient session
+**Auth Required:** No
+**Request Body:**
+```json
+{ "txnId": "uuid", "otp": "random-6-digit-otp" }
+```
+**Success Response (200):**
+```json
+{ 
+  "success": true, 
+  "data": { 
+    "token": "jwt-token-string", 
+    "patient": { 
+      "id": "mongo-object-id", 
+      "name": "Aadhaar Patient 9012", 
+      "gender": "M", 
+      "dateOfBirth": "1990-01-01", 
+      "abhaNumber": null,
+      "aadhaarNumber": "123456789012",
+      "abhaAddress": null 
+    } 
+  }, 
+  "message": "Authentication successful" 
+}
+```
+**Error Responses:**
+- 400: Invalid or expired transaction ID
+- 401: Incorrect OTP
+- 410: OTP has expired
+**Tested:** ✅ (tested via automated node script on 2026-09-14)
+**Notes:** Since Aadhaar itself does not map to an ABHA number, abhaNumber is initialized as null. Aadhaar-based ABHA creation via ABDM's Aadhaar-linked ABHA generation API is a future integration point, not implemented here.
+
+## POST /api/patient/register-new
+**Description:** Registers a new patient with real submitted demographic data (Name, Mobile, Gender, Date of Birth, optional Aadhaar Number)
+**Auth Required:** No
+**Request Body:**
+```json
+{ 
+  "name": "Ramesh Kumar", 
+  "mobile": "9876543210", 
+  "gender": "M", 
+  "dateOfBirth": "1985-06-15",
+  "aadhaarNumber": "1234 5678 9012"
+}
+```
+**Success Response (201):**
+```json
+{ 
+  "success": true, 
+  "data": { 
+    "patientId": "mongo-object-id", 
+    "name": "Ramesh Kumar", 
+    "mobile": "9876543210", 
+    "gender": "M", 
+    "dateOfBirth": "1985-06-15",
+    "token": "jwt-token-string"
+  }, 
+  "message": "Patient registered successfully" 
+}
+```
+**Error Responses:**
+- 400: MISSING_NAME - Name is required
+- 400: INVALID_MOBILE_FORMAT - Mobile number must be a valid 10-digit number
+- 400: INVALID_GENDER - Gender must be 'M', 'F', or 'O'
+- 400: INVALID_DOB - Date of birth must be a valid past date in YYYY-MM-DD format
+- 400: INVALID_AADHAAR_FORMAT - Aadhaar number must be a 12-digit number
+- 409: PATIENT_ALREADY_EXISTS - A patient with this mobile or Aadhaar number is already registered. Please log in instead
+**Tested:** ✅ (tested via automated node script on 2026-09-14)
+**Notes:** abhaNumber is left null initially (to be linked later if patient creates or connects ABHA). Returns JWT token directly to enable a seamless transition to consent and department selection.
+
+## POST /api/auth/logout
+**Description:** Formality endpoint for patient logout / ending session
+**Auth Required:** Yes (Bearer Token)
+**Request Body:** None
+**Success Response (200):**
+```json
+{ 
+  "success": true, 
+  "data": null, 
+  "message": "Logged out successfully" 
+}
+```
+**Error Responses:**
+- 401: Not authorized, token failed / no token
+**Tested:** ✅ (tested via automated node script on 2026-09-14)
+**Notes:** Clears session state on client; server acknowledges token invalidation.
 
 ## POST /api/auth/consent
 **Description:** Updates the patient's consent status

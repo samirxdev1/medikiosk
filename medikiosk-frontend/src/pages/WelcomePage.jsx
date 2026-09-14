@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { motion, useReducedMotion, AnimatePresence } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Volume2, VolumeX, Eye, RefreshCw, HeartHandshake, ArrowRight } from 'lucide-react';
 
 import KioskLayout from '../components/layout/KioskLayout';
@@ -10,13 +10,14 @@ import Button from '../components/common/Button';
 import ErrorBoundary from '../components/common/ErrorBoundary';
 
 import { useLanguage } from '../context/LanguageContext';
-import { getLanguages, synthesizeVoice } from '../services/languageService';
+import { getLanguages } from '../services/languageService';
+import { useTextToSpeech } from '../hooks/useTextToSpeech';
 
 const WelcomePageContent = () => {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const prefersReducedMotion = useReducedMotion();
-  const { selectedLanguage, changeLanguage, setLanguagesList } = useLanguage();
+  const { selectedLanguage, hasExplicitSelection, changeLanguage, setLanguagesList } = useLanguage();
 
   // Component states
   const [languages, setLanguages] = useState([]);
@@ -24,15 +25,19 @@ const WelcomePageContent = () => {
   const [fetchError, setFetchError] = useState(null);
 
   // Selection state — Start button is enabled after language selection
-  const [selectedCode, setSelectedCode] = useState(null);
+  const [selectedCode, setSelectedCode] = useState(() => (hasExplicitSelection ? selectedLanguage : null));
+
+  useEffect(() => {
+    if (hasExplicitSelection && selectedLanguage) {
+      setSelectedCode(selectedLanguage);
+    }
+  }, [hasExplicitSelection, selectedLanguage]);
 
   // Accessibility: High Contrast Mode state
   const [isHighContrast, setIsHighContrast] = useState(false);
 
-  // Audio synthesis state
-  const [isPlayingAudio, setIsPlayingAudio] = useState(false);
-  const [audioError, setAudioError] = useState(false);
-  const audioRef = useRef(null);
+  // Audio synthesis state via client-side Web Speech API
+  const { playAudio, isPlayingAudio, audioError, fallbackLang } = useTextToSpeech();
 
   // Fetch languages on mount
   const loadLanguages = async () => {
@@ -54,16 +59,6 @@ const WelcomePageContent = () => {
     loadLanguages();
   }, []);
 
-  // Cleanup audio playback on unmount
-  useEffect(() => {
-    return () => {
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current = null;
-      }
-    };
-  }, []);
-
   // Handle language button tap
   const handleSelectLanguage = (code) => {
     setSelectedCode(code);
@@ -75,55 +70,11 @@ const WelcomePageContent = () => {
     setIsHighContrast((prev) => !prev);
   };
 
-  // Handle Voice Audio Readout (POST /api/voice/synthesize)
-  const handleAudioReadout = async () => {
-    if (isPlayingAudio) {
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current = null;
-      }
-      setIsPlayingAudio(false);
-      return;
-    }
-
-    setAudioError(false);
-    setIsPlayingAudio(true);
-
-    try {
-      const welcomeText = `${t('welcome.headline')}. ${t('welcome.subtext')}`;
-      const currentLangCode = selectedCode || i18n.language || 'en';
-
-      const data = await synthesizeVoice(welcomeText, currentLangCode);
-
-      if (data?.audioBase64) {
-        const audioSrc = `data:audio/mp3;base64,${data.audioBase64}`;
-        const audio = new Audio(audioSrc);
-        audioRef.current = audio;
-
-        audio.onended = () => {
-          setIsPlayingAudio(false);
-          audioRef.current = null;
-        };
-
-        audio.onerror = () => {
-          console.error('Audio playback error');
-          setAudioError(true);
-          setIsPlayingAudio(false);
-          audioRef.current = null;
-          setTimeout(() => setAudioError(false), 3000);
-        };
-
-        await audio.play();
-      } else {
-        throw new Error('No audio returned');
-      }
-    } catch (err) {
-      console.error('Audio synthesis error:', err);
-      setAudioError(true);
-      setIsPlayingAudio(false);
-      audioRef.current = null;
-      setTimeout(() => setAudioError(false), 3000);
-    }
+  // Handle Voice Audio Readout (client-side Web Speech API)
+  const handleAudioReadout = () => {
+    const welcomeText = `${t('welcome.headline')}. ${t('welcome.subtext')}`;
+    const currentLangCode = selectedCode || i18n.language || 'en';
+    playAudio(welcomeText, currentLangCode);
   };
 
   // Navigate to AuthPage
@@ -221,10 +172,17 @@ const WelcomePageContent = () => {
                 ) : (
                   <>
                     <Volume2 className="w-6 h-6 text-primary" />
-                    <span className="text-caption font-medium">
-                      {isPlayingAudio
-                        ? t('welcome.audioPlaying', 'Playing...')
-                        : t('welcome.readAloud', 'Listen')}
+                    <span className="text-caption font-medium flex items-center gap-1.5">
+                      <span>
+                        {isPlayingAudio
+                          ? t('welcome.audioPlaying', 'Playing...')
+                          : t('welcome.readAloud', 'Listen')}
+                      </span>
+                      {isPlayingAudio && fallbackLang && (
+                        <span className="text-[11px] bg-ink/10 text-ink-muted px-1.5 py-0.5 rounded font-normal uppercase tracking-wider">
+                          {fallbackLang} voice
+                        </span>
+                      )}
                     </span>
                   </>
                 )}

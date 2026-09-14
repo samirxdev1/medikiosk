@@ -5,9 +5,13 @@ const LanguageContext = createContext(null);
 
 export const LanguageProvider = ({ children }) => {
   const { i18n } = useTranslation();
-  // Initially null or current i18n language if explicit choice was saved/selected
-  const [selectedLanguage, setSelectedLanguageState] = useState(i18n.language || 'en');
-  const [hasExplicitSelection, setHasExplicitSelection] = useState(false);
+
+  const [selectedLanguage, setSelectedLanguageState] = useState(
+    () => sessionStorage.getItem('i18nextLng') || i18n.language || 'en'
+  );
+  const [hasExplicitSelection, setHasExplicitSelection] = useState(
+    () => !!sessionStorage.getItem('i18nextLng')
+  );
   const [languagesList, setLanguagesList] = useState([]);
 
   useEffect(() => {
@@ -19,6 +23,7 @@ export const LanguageProvider = ({ children }) => {
   const changeLanguage = (langCode) => {
     setSelectedLanguageState(langCode);
     setHasExplicitSelection(true);
+    sessionStorage.setItem('i18nextLng', langCode);
     i18n.changeLanguage(langCode);
   };
 

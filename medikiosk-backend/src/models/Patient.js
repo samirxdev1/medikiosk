@@ -3,8 +3,19 @@ const mongoose = require('mongoose');
 const patientSchema = new mongoose.Schema({
   abhaNumber: {
     type: String,
-    required: true,
-    unique: true
+    default: null,
+    index: {
+      unique: true,
+      partialFilterExpression: { abhaNumber: { $type: 'string' } }
+    }
+  },
+  aadhaarNumber: {
+    type: String,
+    default: null,
+    index: {
+      unique: true,
+      partialFilterExpression: { aadhaarNumber: { $type: 'string' } }
+    }
   },
   name: {
     type: String

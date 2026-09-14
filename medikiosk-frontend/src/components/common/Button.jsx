@@ -5,7 +5,7 @@ import { motion, useReducedMotion } from 'framer-motion';
  * Button Component adhering to DESIGN.md Section 5 rules.
  * Kiosk touch targets default to min-h-[72px] for patient-facing primary actions.
  */
-const Button = ({
+const Button = React.forwardRef(({
   variant = 'primary',
   size = 'kiosk',
   icon: Icon,
@@ -16,7 +16,8 @@ const Button = ({
   className = '',
   fullWidth = true,
   ariaLabel,
-}) => {
+  type = 'button',
+}, ref) => {
   const prefersReducedMotion = useReducedMotion();
 
   const baseClasses = 
@@ -39,6 +40,8 @@ const Button = ({
   return (
     <div className={`flex flex-col items-center ${fullWidth ? 'w-full' : ''}`}>
       <motion.button
+        ref={ref}
+        type={type}
         whileTap={disabled || prefersReducedMotion ? {} : { scale: 0.97 }}
         transition={{ duration: 0.15, ease: 'easeOut' }}
         disabled={disabled}
@@ -57,6 +60,8 @@ const Button = ({
       )}
     </div>
   );
-};
+});
+
+Button.displayName = 'Button';
 
 export default Button;

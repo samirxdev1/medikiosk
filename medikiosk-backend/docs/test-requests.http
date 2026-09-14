@@ -82,6 +82,141 @@ Content-Type: application/json
 
 ###
 
+###
+# Logout Test Cases
+
+# 1. Happy path logout
+POST http://localhost:5000/api/auth/logout
+Authorization: Bearer {{token}}
+
+###
+# 2. Logout without token -> expect 401
+POST http://localhost:5000/api/auth/logout
+
+###
+### Test Cases for Aadhaar Auth
+
+# 1. Happy path: valid Aadhaar format /init
+POST http://localhost:5000/api/auth/aadhaar/init
+Content-Type: application/json
+
+{
+  "aadhaarNumber": "1234 5678 9012"
+}
+
+###
+# 2. Missing field test: send empty body -> expect 400
+POST http://localhost:5000/api/auth/aadhaar/init
+Content-Type: application/json
+
+{}
+
+###
+# 3. Invalid format test: malformed Aadhaar (<12 digits) -> expect 400
+POST http://localhost:5000/api/auth/aadhaar/init
+Content-Type: application/json
+
+{
+  "aadhaarNumber": "12345"
+}
+
+###
+# 4. Happy path verify: valid txnId and OTP from console log
+POST http://localhost:5000/api/auth/aadhaar/verify
+Content-Type: application/json
+
+{
+  "txnId": "{{aadhaarTxnId}}",
+  "otp": "{{otp}}"
+}
+
+###
+# 5. Wrong OTP test -> expect 401
+POST http://localhost:5000/api/auth/aadhaar/verify
+Content-Type: application/json
+
+{
+  "txnId": "{{aadhaarTxnId}}",
+  "otp": "000000"
+}
+
+###
+### Test Cases for Patient Registration
+
+# 1. Happy path registration
+POST http://localhost:5000/api/patient/register-new
+Content-Type: application/json
+
+{
+  "name": "Ramesh Kumar",
+  "mobile": "9876543210",
+  "gender": "M",
+  "dateOfBirth": "1985-06-15",
+  "aadhaarNumber": "1234 5678 9012"
+}
+
+###
+# 2. Missing name -> expect 400 MISSING_NAME
+POST http://localhost:5000/api/patient/register-new
+Content-Type: application/json
+
+{
+  "name": "",
+  "mobile": "9876543210",
+  "gender": "M",
+  "dateOfBirth": "1985-06-15"
+}
+
+###
+# 3. Invalid mobile (<10 digits) -> expect 400 INVALID_MOBILE_FORMAT
+POST http://localhost:5000/api/patient/register-new
+Content-Type: application/json
+
+{
+  "name": "Sita Devi",
+  "mobile": "98765",
+  "gender": "F",
+  "dateOfBirth": "1990-01-01"
+}
+
+###
+# 4. Invalid gender -> expect 400 INVALID_GENDER
+POST http://localhost:5000/api/patient/register-new
+Content-Type: application/json
+
+{
+  "name": "Sita Devi",
+  "mobile": "9876543211",
+  "gender": "X",
+  "dateOfBirth": "1990-01-01"
+}
+
+###
+# 5. Invalid DOB (future date) -> expect 400 INVALID_DOB
+POST http://localhost:5000/api/patient/register-new
+Content-Type: application/json
+
+{
+  "name": "Sita Devi",
+  "mobile": "9876543211",
+  "gender": "F",
+  "dateOfBirth": "2099-01-01"
+}
+
+###
+# 6. Conflict test: same mobile already registered -> expect 409 PATIENT_ALREADY_EXISTS
+POST http://localhost:5000/api/patient/register-new
+Content-Type: application/json
+
+{
+  "name": "Ramesh Duplicate",
+  "mobile": "9876543210",
+  "gender": "M",
+  "dateOfBirth": "1985-06-15"
+}
+
+###
+
 # Happy path consent
 POST http://localhost:5000/api/auth/consent
 Content-Type: application/json
