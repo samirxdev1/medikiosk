@@ -5,7 +5,7 @@ const { GoogleGenerativeAI } = require('@google/generative-ai');
 //   1. Go to aistudio.google.com, sign in with Google account
 //   2. Click "Get API Key" → create a new API key
 //   3. Add to .env:  GEMINI_API_KEY=your-api-key-here
-// Model: gemini-2.0-flash — fast, free-tier friendly, supports vision input (images + PDFs).
+// Model: gemini-3.6-flash — fast, free-tier friendly, supports vision input (images + PDFs).
 
 let geminiModel;
 try {

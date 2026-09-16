@@ -29,9 +29,11 @@ const transcribeAudio = async (audioBuffer, originalFilename, languageCode) => {
       contentType: 'audio/webm' // Typically the upload content-type from browser, let form-data handle boundary
     });
     
-    // Sarvam API may require model and prompt parameters depending on the endpoint docs,
-    // assuming standard Saarika model requirements:
-    formData.append('model', 'saarika:v1'); 
+    formData.append('model', 'saaras:v3'); 
+    formData.append('mode', 'transcribe'); 
+    if (languageCode) {
+      formData.append('language_code', languageCode);
+    } 
     
     const response = await withTimeout(
       sarvamClient.post('', formData, {
@@ -50,7 +52,20 @@ const transcribeAudio = async (audioBuffer, originalFilename, languageCode) => {
     if (error.message === 'TIMEOUT') {
       throw new AppError('TRANSCRIPTION_SERVICE_FAILED', 502, 'STT service timed out');
     }
-    console.error('Sarvam STT error:', error.response?.data || error.message);
+    const status = error.response?.status;
+    
+    if (status === 403) {
+      console.error('🚨 CRITICAL: Sarvam STT failed with 403 Forbidden. Check SARVAM_API_KEY configuration.');
+      throw new AppError('TRANSCRIPTION_SERVICE_FAILED', 502, 'STT service failed (auth)');
+    } else if (status === 429) {
+      console.error('Sarvam STT rate limit exceeded');
+      throw new AppError('TRANSCRIPTION_QUOTA_EXCEEDED', 429, 'STT quota exceeded');
+    } else if (status === 400 || status === 422 || status === 500 || status === 503) {
+      console.error(`Sarvam STT error [${status}]:`, error.response?.data || error.message);
+      throw new AppError('TRANSCRIPTION_SERVICE_FAILED', 502, 'STT service failed');
+    }
+    
+    console.error('Sarvam STT unknown error:', error.response?.data || error.message);
     throw new AppError('TRANSCRIPTION_SERVICE_FAILED', 502, 'STT service failed');
   }
 };

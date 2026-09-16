@@ -4,7 +4,7 @@ const axios = require('axios');
 // Get your free tier API key from https://sarvam.ai/
 // Add to .env: SARVAM_API_KEY=your_sarvam_api_key_here
 
-const SARVAM_API_BASE_URL = 'https://api.sarvam.ai/speech-to-text-translate';
+const SARVAM_API_BASE_URL = 'https://api.sarvam.ai/speech-to-text';
 const API_KEY_HEADER = 'api-subscription-key';
 
 // Startup warning — does NOT crash, just alerts the team loudly

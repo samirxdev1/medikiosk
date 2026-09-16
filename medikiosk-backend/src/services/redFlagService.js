@@ -44,7 +44,7 @@ const checkRedFlags = async (latestAnswerText, chiefComplaint) => {
     // We can just rely on basic timeout or let it run since it's just one short call.
     // For safety, let's wrap in a manual timeout of 3000ms.
     const timeoutPromise = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('LLM red flag check timed out')), 3000)
+      setTimeout(() => reject(new Error('LLM red flag check timed out')), 15000)
     );
 
     const result = await Promise.race([responsePromise, timeoutPromise]);

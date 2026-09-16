@@ -16,7 +16,7 @@ const conversationSchema = new mongoose.Schema({
   messages: [{
     role: { type: String, enum: ['system', 'assistant', 'patient'], default: 'assistant' },
     text: { type: String },
-    inputMode: { type: String, enum: ['voice', 'touch', 'system'], default: 'system' },
+    inputMode: { type: String, enum: ['voice', 'touch', 'text', 'system'], default: 'system' },
     timestamp: { type: Date, default: Date.now }
   }],
   isAyushMode: {
