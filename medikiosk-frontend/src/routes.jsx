@@ -5,6 +5,8 @@ import AuthPage from './pages/AuthPage';
 import ConversationPage from './pages/ConversationPage';
 import DocumentUploadPage from './pages/DocumentUploadPage';
 
+import SummaryPage from './pages/SummaryPage';
+
 const AppRoutes = () => {
   return (
     <Routes>
@@ -12,6 +14,7 @@ const AppRoutes = () => {
       <Route path="/auth" element={<AuthPage />} />
       <Route path="/conversation" element={<ConversationPage />} />
       <Route path="/documents" element={<DocumentUploadPage />} />
+      <Route path="/summary" element={<SummaryPage />} />
     </Routes>
   );
 };
