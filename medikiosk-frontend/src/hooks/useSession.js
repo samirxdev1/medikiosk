@@ -13,10 +13,10 @@ export const useSession = () => {
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
-  const endSession = async () => {
+  const endSession = async (options = { skipApi: false }) => {
     setLoggingOut(true);
     try {
-      if (token) {
+      if (token && !options.skipApi) {
         await logoutApi().catch(() => {});
       }
     } catch {
@@ -35,10 +35,10 @@ export const useSession = () => {
     }
   };
 
-  const completeJourney = (callback, delayMs = 4000) => {
+  const completeJourney = (callback, delayMs = 4000, options = { skipApi: false }) => {
     if (callback) callback();
     const timer = setTimeout(() => {
-      endSession();
+      endSession(options);
     }, delayMs);
     return () => clearTimeout(timer);
   };

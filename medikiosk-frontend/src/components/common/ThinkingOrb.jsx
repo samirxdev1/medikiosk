@@ -13,6 +13,13 @@ const ThinkingOrb = ({ state = 'breathing' }) => {
       color: 'bg-primary/20',
       coreColor: 'bg-primary/40',
     },
+    composing: {
+      scale: prefersReducedMotion ? 1 : [0.95, 1.05, 0.95],
+      opacity: prefersReducedMotion ? 1 : [0.6, 0.9, 0.6],
+      transition: { duration: 2.5, ease: 'easeInOut', repeat: Infinity },
+      color: 'bg-primary/25',
+      coreColor: 'bg-primary/50',
+    },
     listening: {
       scale: prefersReducedMotion ? 1 : [1, 1.15, 1],
       opacity: prefersReducedMotion ? 1 : [0.8, 1, 0.8],
