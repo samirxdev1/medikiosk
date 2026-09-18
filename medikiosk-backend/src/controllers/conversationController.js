@@ -10,8 +10,9 @@ const { checkRedFlags } = require('../services/redFlagService');
 exports.startConversation = async (req, res, next) => {
   try {
     const { visitId, chiefComplaint } = req.body;
+    const cleanComplaint = typeof chiefComplaint === 'string' ? chiefComplaint.trim() : chiefComplaint;
     
-    if (!visitId || !chiefComplaint) {
+    if (!visitId || !cleanComplaint) {
       throw new AppError('MISSING_REQUIRED_FIELD', 400, 'visitId and chiefComplaint are required');
     }
     
@@ -30,7 +31,7 @@ exports.startConversation = async (req, res, next) => {
     const conversation = new Conversation({
       visitId,
       patientId: visit.patientId,
-      chiefComplaint,
+      chiefComplaint: cleanComplaint,
       isAyushMode,
       messages: [],
       redFlags: [],
@@ -38,7 +39,7 @@ exports.startConversation = async (req, res, next) => {
     });
     
     // Generate first question
-    const aiResponse = await generateNextQuestion([], chiefComplaint, isAyushMode);
+    const aiResponse = await generateNextQuestion([], cleanComplaint, isAyushMode);
     
     conversation.messages.push({
       role: 'assistant',
@@ -64,8 +65,9 @@ exports.startConversation = async (req, res, next) => {
 exports.nextQuestion = async (req, res, next) => {
   try {
     const { conversationId, answer, inputMode } = req.body;
+    const cleanAnswer = typeof answer === 'string' ? answer.trim() : answer;
     
-    if (!conversationId || !answer) {
+    if (!conversationId || !cleanAnswer) {
       throw new AppError('MISSING_REQUIRED_FIELD', 400, 'conversationId and answer are required');
     }
     
@@ -85,14 +87,14 @@ exports.nextQuestion = async (req, res, next) => {
     // Add patient answer FIRST
     conversation.messages.push({
       role: 'patient',
-      text: answer,
+      text: cleanAnswer,
       inputMode: inputMode || 'voice'
     });
     
     await conversation.save();
     
     // Red flag check
-    const redFlagResult = await checkRedFlags(answer, conversation.chiefComplaint);
+    const redFlagResult = await checkRedFlags(cleanAnswer, conversation.chiefComplaint);
     if (redFlagResult.isRedFlag) {
       conversation.redFlags.push({
         symptom: redFlagResult.redFlagSymptom,
