@@ -2,9 +2,11 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ConversationInterface from '../components/conversation/ConversationInterface';
 import { startConversation, nextTurn, completeConversation, getConversation, transcribeVoice } from '../services/conversationService';
+import { useLanguage } from '../context/LanguageContext';
 
 const ConversationPage = () => {
   const navigate = useNavigate();
+  const { selectedLanguage } = useLanguage();
   
   const [conversationId, setConversationId] = useState(null);
   const [visitId, setVisitId] = useState(null);
@@ -88,6 +90,9 @@ const ConversationPage = () => {
   };
 
   const handleStartConversation = async (chiefComplaint) => {
+    const cleanComplaint = typeof chiefComplaint === 'string' ? chiefComplaint.trim() : '';
+    if (!cleanComplaint) return;
+
     if (!visitId) {
       console.error('No visitId found to start conversation');
       return;
@@ -98,14 +103,14 @@ const ConversationPage = () => {
     
     // Optimistically add the patient's message
     const newMessage = { 
-      text: chiefComplaint, 
+      text: cleanComplaint, 
       isAi: false, 
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     };
     setMessages(prev => [...prev, newMessage]);
 
     try {
-      const result = await startConversation(visitId, chiefComplaint);
+      const result = await startConversation(visitId, cleanComplaint);
       
       setConversationId(result.conversationId);
       sessionStorage.setItem('conversationId', result.conversationId);
@@ -129,7 +134,8 @@ const ConversationPage = () => {
       }
     } catch (error) {
       console.error('Failed to start conversation', error);
-      // Fallback: Reassure patient, keep their answer
+      // Revert optimistic user message on error
+      setMessages(prev => prev.slice(0, -1));
       setCurrentQuestion({
         text: "I'm sorry, I had trouble connecting. Your answer is saved safely. Please continue when you're ready.",
         type: 'open_ended',
@@ -142,22 +148,25 @@ const ConversationPage = () => {
   };
 
   const handleNextTurn = async (answer, inputMode) => {
+    const cleanAnswer = typeof answer === 'string' ? answer.trim() : '';
+    if (!cleanAnswer) return;
+
     if (!conversationId) {
-      return handleStartConversation(answer); // Treat as chief complaint if no conv yet
+      return handleStartConversation(cleanAnswer); // Treat as chief complaint if no conv yet
     }
 
     setOrbState('solving');
     setIsLoading(true);
     
     const newMessage = { 
-      text: answer, 
+      text: cleanAnswer, 
       isAi: false, 
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     };
     setMessages(prev => [...prev, newMessage]);
 
     try {
-      const result = await nextTurn(conversationId, answer, inputMode);
+      const result = await nextTurn(conversationId, cleanAnswer, inputMode);
       
       setMessages(prev => [...prev, {
         text: result.question,
@@ -179,8 +188,10 @@ const ConversationPage = () => {
       }
     } catch (error) {
       console.error('Failed to process next turn', error);
+      // Revert optimistic user message on error
+      setMessages(prev => prev.slice(0, -1));
       setCurrentQuestion({
-        text: "I didn't quite catch that properly due to a connection issue, but your answer was securely saved. Could you please answer the previous question again or proceed?",
+        text: "I didn't quite catch that properly due to a connection issue. Could you please try again?",
         type: 'open_ended',
         touchOptions: null
       });
@@ -254,13 +265,30 @@ const ConversationPage = () => {
     const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
 
     try {
-      const result = await transcribeVoice(audioBlob, 'en-IN');
+      const langCode = selectedLanguage
+        ? (selectedLanguage.includes('-') ? selectedLanguage : `${selectedLanguage}-IN`)
+        : 'en-IN';
+
+      const result = await transcribeVoice(audioBlob, langCode);
+      const transcribedText = result?.transcribedText?.trim();
+
+      if (!transcribedText) {
+        setVoiceStatus('error');
+        setOrbState('breathing');
+        setIsLoading(false);
+        setTimeout(() => setVoiceStatus('idle'), 3000);
+        setCurrentQuestion(prev => ({
+          ...prev,
+          text: "We didn't catch any speech. Please try speaking again or type your answer below."
+        }));
+        return;
+      }
       
       setVoiceStatus('success');
       setTimeout(() => setVoiceStatus('idle'), 2000);
       
       // Auto-submit the transcribed text
-      handleNextTurn(result.transcribedText, 'voice');
+      handleNextTurn(transcribedText, 'voice');
     } catch (error) {
       console.error('Failed to transcribe voice', error);
       setVoiceStatus('error');
