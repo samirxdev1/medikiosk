@@ -1226,3 +1226,145 @@ Content-Type: application/json
 }
 
 ###
+
+# =====================================================================
+# Physician Dashboard & Staff Auth Test Cases (1-18)
+# =====================================================================
+
+# 1. POST /physician/seed-demo-account -> expect 200, confirm DEMO001 created
+POST http://localhost:3000/api/physician/seed-demo-account
+
+###
+
+# 2. POST /physician/login with valid DEMO001 credentials -> expect 200, role: "physician" token
+POST http://localhost:3000/api/physician/login
+Content-Type: application/json
+
+{
+  "staffId": "DEMO001",
+  "password": "demo1234"
+}
+
+###
+
+# 3. POST /physician/login with wrong password -> expect 401 INVALID_CREDENTIALS
+POST http://localhost:3000/api/physician/login
+Content-Type: application/json
+
+{
+  "staffId": "DEMO001",
+  "password": "wrongpassword"
+}
+
+###
+
+# 4. POST /physician/login with non-existent staffId -> expect 401 INVALID_CREDENTIALS
+POST http://localhost:3000/api/physician/login
+Content-Type: application/json
+
+{
+  "staffId": "NONEXISTENT",
+  "password": "demo1234"
+}
+
+###
+
+# 5. POST /physician/login with missing fields -> expect 400 MISSING_CREDENTIALS
+POST http://localhost:3000/api/physician/login
+Content-Type: application/json
+
+{
+  "staffId": "DEMO001"
+}
+
+###
+
+# 6. Attempt PUT /summary/:id/edit with PATIENT token -> expect 403 FORBIDDEN_NOT_PHYSICIAN
+PUT http://localhost:3000/api/summary/6aaeba03aab1e9dbd8bd4324/edit
+Authorization: Bearer {{patientToken}}
+Content-Type: application/json
+
+{
+  "structuredSummary": {
+    "hpi": "Unauthorized patient attempt to edit"
+  }
+}
+
+###
+
+# 7. Attempt PUT /summary/:id/edit with valid PHYSICIAN token -> expect 200 OK
+PUT http://localhost:3000/api/summary/6aaeba03aab1e9dbd8bd4324/edit
+Authorization: Bearer {{physicianToken}}
+Content-Type: application/json
+
+{
+  "structuredSummary": {
+    "hpi": "Reviewed and updated by Dr. Demo Physician"
+  }
+}
+
+###
+
+# 8. GET /physician/queue (no filters, physician department = "all") -> expect 200 OK
+GET http://localhost:3000/api/physician/queue
+Authorization: Bearer {{physicianToken}}
+
+###
+
+# 9. GET /physician/queue with department-restricted physician token -> expect 200 OK, default filtered
+GET http://localhost:3000/api/physician/queue
+Authorization: Bearer {{physicianTokenDepartmentRestricted}}
+
+###
+
+# 10. GET /physician/queue?department=ayurveda-general -> expect 200 OK, filtered results
+GET http://localhost:3000/api/physician/queue?department=ayurveda-general
+Authorization: Bearer {{physicianToken}}
+
+###
+
+# 11. GET /physician/queue with red flag visit present -> expect 200 OK, red flag visits sorted to top
+GET http://localhost:3000/api/physician/queue?status=all
+Authorization: Bearer {{physicianToken}}
+
+###
+
+# 12. GET /physician/queue for non-existent department with zero visits -> expect 200 OK, empty queue array []
+GET http://localhost:3000/api/physician/queue?department=non-existent-dept
+Authorization: Bearer {{physicianToken}}
+
+###
+
+# 13. GET /physician/visit/:visitId/full-record for completed visit -> expect 200 OK with all sections
+GET http://localhost:3000/api/physician/visit/6aaeb859a272d4a24a691594/full-record
+Authorization: Bearer {{physicianToken}}
+
+###
+
+# 14. GET /physician/visit/:visitId/full-record for in-progress visit -> expect 200 OK with null/empty sections
+GET http://localhost:3000/api/physician/visit/{{inProgressVisitId}}/full-record
+Authorization: Bearer {{physicianToken}}
+
+###
+
+# 15. GET /physician/visit/invalid-id/full-record -> expect 400 INVALID_ID_FORMAT
+GET http://localhost:3000/api/physician/visit/invalid-visit-id/full-record
+Authorization: Bearer {{physicianToken}}
+
+###
+
+# 16. GET /physician/visit/600000000000000000000000/full-record -> expect 404 VISIT_NOT_FOUND
+GET http://localhost:3000/api/physician/visit/600000000000000000000000/full-record
+Authorization: Bearer {{physicianToken}}
+
+###
+
+# 17. Attempt GET /physician/queue with PATIENT token -> expect 403 FORBIDDEN_NOT_PHYSICIAN
+GET http://localhost:3000/api/physician/queue
+Authorization: Bearer {{patientToken}}
+
+###
+
+# 18. Attempt GET /physician/queue with NO token -> expect 401 UNAUTHORIZED
+GET http://localhost:3000/api/physician/queue
+

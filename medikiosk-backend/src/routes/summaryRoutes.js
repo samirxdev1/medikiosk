@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { protect } = require('../middleware/authMiddleware');
+const { protectPhysician } = require('../middleware/physicianAuthMiddleware');
 const {
   generateSummary,
   getSummary,
@@ -8,11 +9,12 @@ const {
   confirmSummary
 } = require('../controllers/summaryController');
 
-router.use(protect);
+// Patient routes (protected by standard patient auth)
+router.post('/generate', protect, generateSummary);
+router.get('/:id', protect, getSummary);
 
-router.post('/generate', generateSummary);
-router.get('/:id', getSummary);
-router.put('/:id/edit', editSummary);
-router.post('/:id/confirm', confirmSummary);
+// Physician-only routes (protected by physician role auth)
+router.put('/:id/edit', protectPhysician, editSummary);
+router.post('/:id/confirm', protectPhysician, confirmSummary);
 
 module.exports = router;

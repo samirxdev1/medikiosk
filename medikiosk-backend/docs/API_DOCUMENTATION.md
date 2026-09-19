@@ -731,7 +731,7 @@ a generic message — raw error details are never exposed to the client, only lo
 
 ## PUT /api/summary/:id/edit
 **Description:** Edits a summary (physician action). Allows partial updates to the `structuredSummary` field.
-**Auth Required:** Yes (JWT Bearer token)
+**Auth Required:** Yes (JWT Bearer token, physician role required)
 **URL Params:** `id` (MongoDB Summary _id)
 **Request Body:**
 ```json
@@ -756,13 +756,14 @@ a generic message — raw error details are never exposed to the client, only lo
 **Error Responses:**
 - 400: INVALID_ID_FORMAT
 - 401: Unauthorized
+- 403: FORBIDDEN_NOT_PHYSICIAN
 - 404: SUMMARY_NOT_FOUND
 **Tested:** ✅
-**Notes:** Sets `editedByPhysician: true`. In a full system, this would require a physician role (for hackathon scope, any authenticated request can edit).
+**Notes:** Sets `editedByPhysician: true`. Requires a valid physician-role JWT token (patient tokens are rejected with 403 FORBIDDEN_NOT_PHYSICIAN).
 
 ## POST /api/summary/:id/confirm
 **Description:** Confirms the summary and triggers HIS push.
-**Auth Required:** Yes (JWT Bearer token)
+**Auth Required:** Yes (JWT Bearer token, physician role required)
 **URL Params:** `id` (MongoDB Summary _id)
 **Request Body:** None
 **Success Response (200):**
@@ -779,9 +780,10 @@ a generic message — raw error details are never exposed to the client, only lo
 **Error Responses:**
 - 400: INVALID_ID_FORMAT
 - 401: Unauthorized
+- 403: FORBIDDEN_NOT_PHYSICIAN
 - 404: SUMMARY_NOT_FOUND
 **Tested:** ✅
-**Notes:** Idempotent. HIS push is simulated via console log for hackathon scope — no real hospital information system integration exists yet.
+**Notes:** Idempotent. Requires a valid physician-role JWT token. HIS push is simulated via console log for hackathon scope — no real hospital information system integration exists yet.
 
 ## POST /api/voice/transcribe
 **Description:** Converts spoken patient audio into text using Sarvam.ai. 
@@ -835,3 +837,115 @@ a generic message — raw error details are never exposed to the client, only lo
 - 502: SYNTHESIS_SERVICE_FAILED
 **Tested:** ✅
 **Notes:** Uses node-gtts (free, no API key). Gujarati is not natively supported — falls back to Hindi/English with `fallbackUsed: true` in response. Audio returned as base64 to keep consistent JSON response shape across the API (trade-off is larger payload size compared to direct binary streaming).
+
+## POST /api/physician/seed-demo-account
+**Description:** (DEV/DEMO CONVENIENCE ONLY) Creates or resets a demo physician account (`staffId: "DEMO001"`, `password: "demo1234"`).
+**Auth Required:** No
+**Request Body:** None
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "staffId": "DEMO001"
+  },
+  "message": "Demo physician account ready"
+}
+```
+**Error Responses:** None expected
+**Tested:** ✅
+**Notes:** Demo-only convenience endpoint to ensure a known working login exists for hackathon demos without manual DB seeding.
+
+## POST /api/physician/login
+**Description:** Authenticates hospital staff/physician and generates a JWT with `role: "physician"`.
+**Auth Required:** No
+**Request Body:**
+```json
+{
+  "staffId": "DEMO001",
+  "password": "demo1234"
+}
+```
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "token": "jwt-token-string",
+    "physician": {
+      "id": "mongo-object-id",
+      "name": "Dr. Demo Physician",
+      "staffId": "DEMO001",
+      "department": "all"
+    }
+  },
+  "message": "Login successful"
+}
+```
+**Error Responses:**
+- 400: MISSING_CREDENTIALS
+- 401: INVALID_CREDENTIALS (same generic message for invalid staffId or wrong password)
+**Tested:** ✅
+**Notes:** Issues JWT with `role: "physician"`.
+
+## GET /api/physician/queue
+**Description:** Returns patient visit queue for physician consultation triage. Filters by department and visit status, and surfaces urgent red flag cases to the top of the queue.
+**Auth Required:** Yes (JWT Bearer token, physician role required)
+**Query Params:** `department` (optional string), `status` (optional string: "completed" | "in-progress" | "all", default "completed")
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "queue": [
+      {
+        "visitId": "6aaeb859a272d4a24a691594",
+        "patientId": "6aaeb84da272d4a24a691593",
+        "patientName": "Dummy Patient 4923",
+        "department": "general-medicine",
+        "chiefComplaint": "i have several Headach",
+        "hasRedFlag": true,
+        "conversationStatus": "completed",
+        "summaryStatus": "draft",
+        "startedAt": "2026-09-19T16:29:35.749Z",
+        "completedAt": "2026-09-19T16:36:19.296Z"
+      }
+    ]
+  },
+  "message": "Queue retrieved"
+}
+```
+**Error Responses:**
+- 401: Unauthorized
+- 403: FORBIDDEN_NOT_PHYSICIAN
+**Tested:** ✅
+**Notes:** Defaults to physician's department if assigned department !== "all". Red flag visits sort to the top regardless of wait time.
+
+## GET /api/physician/visit/:visitId/full-record
+**Description:** Retrieves full composite patient record for consultation review (visit, patient demographics, conversation history, document timeline, summary, and FHIR bundle) in one call.
+**Auth Required:** Yes (JWT Bearer token, physician role required)
+**URL Params:** `visitId` (MongoDB Visit _id)
+**Request Body:** None
+**Success Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "visit": { ... },
+    "patient": { ... },
+    "conversation": { ... },
+    "documents": [ ... ],
+    "summary": { ... },
+    "fhirBundle": { ... }
+  },
+  "message": "Full record retrieved"
+}
+```
+**Error Responses:**
+- 400: INVALID_ID_FORMAT
+- 401: Unauthorized
+- 403: FORBIDDEN_NOT_PHYSICIAN
+- 404: VISIT_NOT_FOUND
+**Tested:** ✅
+**Notes:** Gracefully handles missing sub-objects (e.g. in-progress visits without summary or documents show null/empty array).
+

@@ -7,9 +7,9 @@ const AppError = require('../utils/AppError');
 // In-memory session store for mock auth (txnId -> sessionData)
 const sessionStore = new Map();
 
-// Helper to generate JWT
-const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET || 'fallback_secret', {
+// Helper to generate JWT (includes role claim for RBAC)
+const generateToken = (id, role = 'patient') => {
+  return jwt.sign({ id, role }, process.env.JWT_SECRET || 'fallback_secret', {
     expiresIn: '30d',
   });
 };

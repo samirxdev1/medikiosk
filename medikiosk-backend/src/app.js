@@ -9,6 +9,7 @@ const conversationRoutes = require('./routes/conversationRoutes');
 const summaryRoutes = require('./routes/summaryRoutes');
 const voiceRoutes = require('./routes/voiceRoutes');
 const referenceRoutes = require('./routes/referenceRoutes');
+const physicianRoutes = require('./routes/physicianRoutes');
 
 // Middleware imports
 const errorHandler = require('./middleware/errorHandler');
@@ -33,6 +34,7 @@ app.use('/api/visit', visitRoutes);
 app.use('/api/converse', conversationRoutes);
 app.use('/api/summary', summaryRoutes);
 app.use('/api/voice', voiceRoutes);
+app.use('/api/physician', physicianRoutes);
 app.use('/api', referenceRoutes);
 
 // ─── Health Check ────────────────────────────────────────────────────────────
