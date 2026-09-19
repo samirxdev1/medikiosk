@@ -36,7 +36,7 @@ exports.processOCR = async (req, res, next) => {
       throw new AppError('UNSUPPORTED_FILE_TYPE', 422, `Unsupported file type: ${doc.mimeType}`);
     }
 
-    // Run Gemini OCR — pass fileUrl, mimeType, and cloudinaryPublicId
+    // Run Sarvam AI OCR — pass fileUrl, mimeType, and cloudinaryPublicId
     let ocrRawText;
     try {
       const result = await runOCR(doc.fileUrl, doc.mimeType, doc.cloudinaryPublicId);
@@ -50,7 +50,7 @@ exports.processOCR = async (req, res, next) => {
         case 'UNSUPPORTED_FILE_TYPE':
           throw new AppError('UNSUPPORTED_FILE_TYPE', 422, ocrErr.message);
         case 'OCR_QUOTA_EXCEEDED':
-          throw new AppError('OCR_QUOTA_EXCEEDED', 429, 'Gemini API rate limit exceeded — please wait a moment and try again');
+          throw new AppError('OCR_QUOTA_EXCEEDED', 429, 'Sarvam AI API rate limit exceeded — please wait a moment and try again');
         default:
           throw new AppError('OCR_SERVICE_FAILED', 502, 'OCR processing failed — please try again');
       }
@@ -60,14 +60,14 @@ exports.processOCR = async (req, res, next) => {
     const ocrProcessedAt = new Date();
     doc.ocrRawText = ocrRawText;
     doc.ocrProcessedAt = ocrProcessedAt;
-    doc.ocrMethod = 'gemini-vision';
+    doc.ocrMethod = 'sarvam-vision-v1';
     await doc.save();
 
     return sendSuccess(res, {
       documentId: doc._id,
       ocrRawText,
       ocrProcessedAt,
-      ocrMethod: 'gemini-vision',
+      ocrMethod: 'sarvam-vision-v1',
       cached: false
     }, 'OCR processing completed');
 

@@ -1,6 +1,8 @@
 const https = require('https');
 const http  = require('http');
-const { geminiModel } = require('../config/gemini');
+const axios = require('axios');
+const FormData = require('form-data');
+const { SARVAM_API_KEY, SARVAM_VISION_MODEL } = require('../config/sarvam');
 const cloudinary = require('../config/cloudinary');
 
 // ─── Timeout helper ───────────────────────────────────────────
@@ -38,15 +40,15 @@ const fetchFileAsBuffer = (url) => {
 const SUPPORTED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/jpg', 'application/pdf'];
 
 /**
- * Runs Gemini multimodal vision on a document.
- * Downloads the file from Cloudinary, sends as inline base64 data to Gemini.
+ * Runs Sarvam AI vision OCR on a document.
+ * Downloads the file from Cloudinary, submits to Sarvam AI Document Intelligence API.
  * Returns: { ocrRawText: string }
  * Throws with err.code = 'FILE_FETCH_FAILED' | 'UNSUPPORTED_FILE_TYPE' |
  *                         'OCR_QUOTA_EXCEEDED' | 'OCR_SERVICE_FAILED' | 'OCR_TIMEOUT'
  */
 exports.runOCR = async (fileUrl, mimeType, cloudinaryPublicId) => {
-  if (!geminiModel) {
-    throw Object.assign(new Error('Gemini client not initialized — check GEMINI_API_KEY in .env'), { code: 'OCR_SERVICE_FAILED' });
+  if (!SARVAM_API_KEY) {
+    throw Object.assign(new Error('Sarvam API key not initialized — check SARVAM_API_KEY in .env'), { code: 'OCR_SERVICE_FAILED' });
   }
 
   // Validate MIME type before spending network bandwidth
@@ -77,51 +79,106 @@ exports.runOCR = async (fileUrl, mimeType, cloudinaryPublicId) => {
     }
   }
 
-  // Step 2 — convert to base64 inline data
-  const base64Data = fileBuffer.toString('base64');
+  // Step 2 — build concise medical extraction prompt for Sarvam AI
+  const prompt = 'All text content extracted from the medical document';
 
-  // Step 3 — build multimodal Gemini prompt
-  // Context-aware medical prompt improves handwriting recognition vs raw character OCR.
-  const prompt = `This is a medical document (possibly a handwritten doctor's prescription, lab report, or discharge summary). Extract ALL visible text exactly as written, preserving the original structure as much as possible. If handwriting is unclear, make your best clinical judgment based on context (e.g., common drug names, standard medical abbreviations) but do not fabricate information that isn't reasonably inferable. Return ONLY the extracted text, no additional commentary.`;
+  // Determine appropriate filename from URL
+  let filename = 'document.jpg';
+  try {
+    const urlObj = new URL(fileUrl);
+    const base = path.basename(urlObj.pathname);
+    if (base && base.length > 3) {
+      filename = base;
+    }
+  } catch (_) {
+    const extMap = {
+      'image/jpeg': 'prescription.jpg',
+      'image/jpg': 'prescription.jpg',
+      'image/png': 'lab-report.png',
+      'application/pdf': 'discharge-summary.pdf'
+    };
+    filename = extMap[normalizedMime] || 'document.jpg';
+  }
 
-  const imagePart = {
-    inlineData: {
-      data: base64Data,
-      mimeType: normalizedMime,
-    },
+  // Step 3 — submit Sarvam AI extraction job with 45-second timeout wrapper
+  const executeSarvamOCR = async () => {
+    const form = new FormData();
+    form.append('file', fileBuffer, { filename, contentType: normalizedMime });
+    form.append('schema', JSON.stringify({
+      type: 'object',
+      properties: {
+        text: { type: 'string', description: prompt }
+      }
+    }));
+
+    const startRes = await axios.post('https://api.sarvam.ai/doc-ai/v1/job/extract', form, {
+      headers: {
+        'api-subscription-key': SARVAM_API_KEY,
+        ...form.getHeaders()
+      }
+    });
+
+    const jobId = startRes.data?.job_id;
+    if (!jobId) {
+      throw new Error('Sarvam AI failed to return a valid job ID');
+    }
+
+    // Poll until terminal status
+    let status = startRes.data?.status || 'pending';
+    let pollAttempts = 0;
+    while ((status === 'pending' || status === 'running') && pollAttempts < 30) {
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      pollAttempts++;
+      const statusRes = await axios.get(`https://api.sarvam.ai/doc-ai/v1/job/${jobId}/status`, {
+        headers: { 'api-subscription-key': SARVAM_API_KEY }
+      });
+      status = statusRes.data?.status;
+    }
+
+    if (status !== 'completed') {
+      throw new Error(`Sarvam AI OCR job did not complete successfully (status: ${status})`);
+    }
+
+    // Retrieve results with retry buffer in case storage write lags status update
+    let extractedText = '';
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const resultsRes = await axios.get(`https://api.sarvam.ai/doc-ai/v1/job/${jobId}/results`, {
+        headers: { 'api-subscription-key': SARVAM_API_KEY }
+      });
+      const resultObj = resultsRes.data?.result || {};
+      extractedText = resultObj.text || resultObj.raw_text || resultObj.content || '';
+      if (extractedText) break;
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    }
+
+    return extractedText;
   };
 
-  // Step 4 — call Gemini with 45-second timeout
-  let result;
+  let ocrRawText;
   try {
-    result = await withTimeout(
-      geminiModel.generateContent([prompt, imagePart]),
-      45_000
-    );
+    ocrRawText = await withTimeout(executeSarvamOCR(), 45_000);
   } catch (err) {
     if (err.code === 'OCR_TIMEOUT') {
-      throw Object.assign(new Error('Gemini OCR request timed out after 45s'), { code: 'OCR_SERVICE_FAILED' });
+      throw Object.assign(new Error('Sarvam AI OCR request timed out after 45s'), { code: 'OCR_SERVICE_FAILED' });
     }
-    // Detect rate-limit / quota errors from Gemini SDK
     const msg = (err.message || '').toLowerCase();
-    const status = err.status || err.statusCode || err.code;
+    const status = err.response?.status || err.status || err.statusCode || err.code;
+
     if (
       status === 429 ||
       msg.includes('quota') ||
       msg.includes('rate limit') ||
-      msg.includes('resource_exhausted')
+      msg.includes('too many requests')
     ) {
-      throw Object.assign(new Error('Gemini API rate limit exceeded'), { code: 'OCR_QUOTA_EXCEEDED' });
+      throw Object.assign(new Error('Sarvam AI API rate limit exceeded'), { code: 'OCR_QUOTA_EXCEEDED' });
     }
-    // Invalid key / auth failure
-    if (status === 400 || status === 401 || status === 403 || msg.includes('api key')) {
-      throw Object.assign(new Error('Gemini API auth failure'), { code: 'OCR_SERVICE_FAILED', originalError: err });
-    }
-    throw Object.assign(new Error(err.message || 'Gemini API call failed'), { code: 'OCR_SERVICE_FAILED', originalError: err });
-  }
 
-  // Step 5 — extract text from response
-  const ocrRawText = result.response.text() || '';
+    if (status === 400 || status === 401 || status === 403 || msg.includes('api key') || msg.includes('unauthorized')) {
+      throw Object.assign(new Error('Sarvam AI API auth failure'), { code: 'OCR_SERVICE_FAILED', originalError: err });
+    }
+
+    throw Object.assign(new Error(err.message || 'Sarvam AI OCR processing failed'), { code: 'OCR_SERVICE_FAILED', originalError: err });
+  }
 
   // Sanity checks — log warnings but don't reject
   if (ocrRawText.length < 5) {
@@ -133,3 +190,4 @@ exports.runOCR = async (fileUrl, mimeType, cloudinaryPublicId) => {
 
   return { ocrRawText };
 };
+

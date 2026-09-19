@@ -270,7 +270,7 @@ a generic message — raw error details are never exposed to the client, only lo
 **Notes:** Files stored in Cloudinary under medikiosk/documents/{patientId}/ folder. cloudinaryPublicId stored in MongoDB for future file management. OCR processing happens separately in a later endpoint.
 
 ## POST /api/document/:id/process
-**Description:** Extracts text from an already-uploaded document using Google Gemini's multimodal vision capabilities. Chosen over traditional OCR because ~60% of documents are handwritten prescriptions, and Gemini's context-aware reading handles messy handwriting significantly better than character-based OCR engines. Supports both JPEG/PNG images and PDFs directly. Results are cached — re-calling on an already-processed document returns the cached result.
+**Description:** Extracts text from an already-uploaded document using Sarvam AI NIM's sarvam-vision-v1 vision model. Chosen to conserve Gemini API quota for entity extraction, while providing high accuracy for handwritten medical prescriptions (~60% of documents) and lab reports. Supports JPEG/PNG images and PDFs directly. Results are cached — re-calling on an already-processed document returns the cached result.
 **Auth Required:** Yes (JWT Bearer token)
 **URL Params:** `id` — MongoDB Document `_id`
 **Request Body:** None
@@ -282,7 +282,7 @@ a generic message — raw error details are never exposed to the client, only lo
     "documentId": "...", 
     "ocrRawText": "Tab. Paracetamol 500mg...", 
     "ocrProcessedAt": "2026-09-11T10:30:00Z", 
-    "ocrMethod": "gemini-vision",
+    "ocrMethod": "sarvam-vision-v1",
     "cached": false 
   }, 
   "message": "OCR processing completed" 
@@ -295,8 +295,8 @@ a generic message — raw error details are never exposed to the client, only lo
 - 422: UNSUPPORTED_FILE_TYPE
 - 429: OCR_QUOTA_EXCEEDED
 - 502: FILE_FETCH_FAILED / OCR_SERVICE_FAILED
-**Tested:** ✅ (2026-09-11) — error cases pass; happy path requires GEMINI_API_KEY set in .env
-**Notes:** Supports JPEG, PNG, and PDF directly (no separate PDF handling needed, unlike Cloud Vision). File is fetched from Cloudinary URL as a buffer and sent to Gemini as base64 inline data. Results cached in MongoDB (`ocrMethod: "gemini-vision"`) to avoid re-consuming quota. Since Gemini is a generative model, results are context-inferred — review output, never treat as clinical ground truth.
+**Tested:** ✅ (2026-09-18) — tested on JPG, PNG, PDF, cache hits, and error cases using Sarvam AI sarvam-vision-v1
+**Notes:** Switched from Gemini Vision to Sarvam AI NIM's free tier due to Gemini's stricter free-quota limits being exhausted during testing. Entity extraction (Task 10, /extract) continues using Gemini, as text-only extraction consumes far less quota than image-based OCR. Supports JPEG, PNG, and PDF directly via Sarvam AI's Document Intelligence API (`sarvam-vision-v1`). Results cached in MongoDB (`ocrMethod: "sarvam-vision-v1"`) to avoid re-consuming quota.
 
 ## POST /api/document/:id/extract
 **Description:** Extracts structured clinical entities (diagnoses, medications, lab values, dates) from a document's OCR text using Gemini API with a structured JSON prompt. Requires OCR (/process) to have been run first. Results are cached.

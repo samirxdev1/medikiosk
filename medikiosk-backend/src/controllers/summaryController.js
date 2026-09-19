@@ -130,14 +130,29 @@ exports.generateSummary = async (req, res, next) => {
       const jsonStr = text.replace(/```json/gi, '').replace(/```/g, '').trim();
       generatedJson = JSON.parse(jsonStr);
     } catch (error) {
-      if (error.message === 'TIMEOUT') {
-        throw new AppError('SUMMARY_SERVICE_TIMEOUT', 504, 'Summary service timed out');
+      console.warn("Gemini AI API call failed in summary generation, attempting Sarvam AI fallback:", error.message || error);
+      try {
+        const { openaiClient } = require('../config/sarvam');
+        const sarvamRes = await openaiClient.chat.completions.create({
+          model: 'sarvam-105b',
+          messages: [
+            { role: 'system', content: 'You are a clinical assistant. Output JSON only.' },
+            { role: 'user', content: prompt }
+          ]
+        });
+        const text = sarvamRes.choices[0]?.message?.content || '';
+        const jsonStr = text.replace(/```json/gi, '').replace(/```/g, '').trim();
+        generatedJson = JSON.parse(jsonStr);
+      } catch (sarvamErr) {
+        if (error.message === 'TIMEOUT') {
+          throw new AppError('SUMMARY_SERVICE_TIMEOUT', 504, 'Summary service timed out');
+        }
+        if (error.status === 429 || (error.message && (error.message.includes('quota') || error.message.includes('rate limit')))) {
+          throw new AppError('SUMMARY_QUOTA_EXCEEDED', 429, 'Summary service quota exceeded');
+        }
+        console.error("Gemini AI API Error in summary generation:", error);
+        throw new AppError('SUMMARY_PARSE_FAILED', 502, 'Summary service failed or parsing failed');
       }
-      if (error.status === 429) {
-        throw new AppError('SUMMARY_QUOTA_EXCEEDED', 429, 'Summary service quota exceeded');
-      }
-      console.error("Gemini AI API Error in summary generation:", error);
-      throw new AppError('SUMMARY_PARSE_FAILED', 502, 'Summary service failed or parsing failed');
     }
 
     // Try FHIR Formatting

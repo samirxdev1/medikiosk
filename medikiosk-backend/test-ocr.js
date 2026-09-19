@@ -1,12 +1,12 @@
 /**
- * End-to-end Gemini OCR test script
+ * End-to-end Sarvam AI OCR test script
  * Flow:
  *  1. ABHA auth → get JWT + patientId
  *  2. Upload JPG, PNG, PDF
  *  3. Run OCR on JPG (happy path)
  *  4. Run OCR on JPG again (cache hit)
  *  5. Run OCR on PNG
- *  6. Run OCR on PDF (should succeed — Gemini supports PDFs)
+ *  6. Run OCR on PDF (Sarvam AI sarvam-vision-v1 supports PDFs)
  *  7. Invalid ID → 400
  *  8. Non-existent ID → 404
  *  9. No token → 401
@@ -85,7 +85,7 @@ async function run() {
   await connectDB();
   const server = http.createServer(app);
   await new Promise(r => server.listen(PORT, r));
-  console.log(`\n🚀 Gemini OCR test server on port ${PORT}\n`);
+  console.log(`\n🚀 Sarvam AI OCR test server on port ${PORT}\n`);
 
   const results = [];
 
@@ -108,7 +108,7 @@ async function run() {
     console.log(`📄 Uploaded — JPG:${jpgId}  PNG:${pngId}  PDF:${pdfId}\n`);
 
     // ── OCR Tests ────────────────────────────────────────────
-    console.log('Running OCR tests (Gemini calls may take a few seconds each)...\n');
+    console.log('Running OCR tests (Sarvam AI calls may take a few seconds each)...\n');
 
     // Test 1: Happy path — JPG
     const t1 = await req('POST', `/api/documents/${jpgId}/process`, { token });
@@ -131,9 +131,9 @@ async function run() {
     results.push(pass('3. OCR on PNG', t3.status, 200));
     if (t3.status !== 200) console.log(`     ↳ ${JSON.stringify(t3.body)}`);
 
-    // Test 4: OCR on PDF (Gemini supports PDFs directly)
+    // Test 4: OCR on PDF (Sarvam AI supports PDFs directly)
     const t4 = await req('POST', `/api/documents/${pdfId}/process`, { token });
-    results.push(pass('4. OCR on PDF (Gemini supports PDF)', t4.status, 200));
+    results.push(pass('4. OCR on PDF (Sarvam AI supports PDF)', t4.status, 200));
     if (t4.status !== 200) console.log(`     ↳ ${JSON.stringify(t4.body)}`);
     else console.log(`     text snippet: "${(t4.body.data?.ocrRawText || '').substring(0,80).replace(/\n/g,' ')}..."`);
 
@@ -152,7 +152,7 @@ async function run() {
     // Summary
     const passed = results.filter(Boolean).length;
     console.log(`\n${'█'.repeat(60)}`);
-    console.log(`  GEMINI OCR SUMMARY   ${passed}/${results.length} passed`);
+    console.log(`  SARVAM AI OCR SUMMARY   ${passed}/${results.length} passed`);
     console.log('█'.repeat(60));
 
     if (t1.status === 200) {
@@ -182,3 +182,4 @@ async function run() {
 }
 
 run().catch(err => { console.error(err); process.exit(1); });
+

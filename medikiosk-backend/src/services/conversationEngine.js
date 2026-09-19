@@ -81,11 +81,31 @@ const generateNextQuestion = async (history, chiefComplaint, isAyushMode) => {
 
     return data;
   } catch (error) {
+    console.warn("Gemini AI API call failed in dialogue generation, attempting Sarvam AI fallback:", error.message || error);
+    try {
+      const { openaiClient } = require('../config/sarvam');
+      const sarvamRes = await openaiClient.chat.completions.create({
+        model: 'sarvam-105b',
+        messages: [
+          { role: 'system', content: 'You are a clinical history-taking assistant. Output JSON only.' },
+          { role: 'user', content: prompt }
+        ]
+      });
+      const text = sarvamRes.choices[0]?.message?.content || '';
+      const jsonStr = text.replace(/```json/gi, '').replace(/```/g, '').trim();
+      const data = JSON.parse(jsonStr);
+      if (data && data.question) {
+        return data;
+      }
+    } catch (sarvamErr) {
+      // Fall back to handling original error
+    }
+
     if (error.message === 'TIMEOUT') {
       throw new AppError('DIALOGUE_SERVICE_TIMEOUT', 504, 'Dialogue service timed out');
     } else if (error.message === 'PARSE_FAILED') {
       throw new AppError('DIALOGUE_PARSE_FAILED', 502, 'Failed to parse AI response');
-    } else if (error.status === 429) {
+    } else if (error.status === 429 || (error.message && (error.message.includes('quota') || error.message.includes('rate limit')))) {
       throw new AppError('DIALOGUE_QUOTA_EXCEEDED', 429, 'AI service quota exceeded');
     }
     console.error("Gemini AI API Error in conversation engine:", error);
