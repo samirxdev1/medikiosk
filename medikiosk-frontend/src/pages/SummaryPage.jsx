@@ -27,6 +27,7 @@ const SummaryPage = () => {
   const minimumTimePassedRef = useRef(false);
   const audioStartedRef = useRef(false);
   const generationAttemptedRef = useRef(false);
+  const silentRetryAttemptedRef = useRef(false);
   const timeoutRef = useRef(null);
   
   const hospitalName = import.meta.env.VITE_HOSPITAL_NAME || 'our hospital';
@@ -68,7 +69,10 @@ const SummaryPage = () => {
          result = await generateSummary(visitId);
       }
       
-      const generatedSummary = result.data;
+      const generatedSummary = result?.data?.structuredSummary ? result.data : (result?.structuredSummary ? result : result?.data);
+      if (!generatedSummary || !generatedSummary.structuredSummary) {
+        throw new Error('Summary data incomplete');
+      }
       setSummary(generatedSummary);
       if (generatedSummary.summaryId) {
         sessionStorage.setItem('summaryId', generatedSummary.summaryId);
@@ -102,6 +106,15 @@ const SummaryPage = () => {
 
     } catch (err) {
       console.error('Summary generation failed', err);
+
+      // Silent 1-time retry for transient network errors or timeouts before showing error screen.
+      // Leverages backend cache if summary was saved right before client timeout.
+      if (!silentRetryAttemptedRef.current && !(err.response?.status === 400 && err.response?.data?.error === 'CONVERSATION_NOT_COMPLETED')) {
+        silentRetryAttemptedRef.current = true;
+        console.log('[SummaryPage] Retrying summary generation silently...');
+        return handleGenerate();
+      }
+
       let errorText = t("Don't worry, all the information you shared is safely saved. Please try again.");
       if (err.response?.status === 400 && err.response?.data?.error === 'CONVERSATION_NOT_COMPLETED') {
          errorText = t("It looks like your conversation isn't finished yet.");

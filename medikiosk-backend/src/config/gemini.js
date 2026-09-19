@@ -1,11 +1,17 @@
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 
-// Google Gemini API — no billing account required, generous free tier.
-// Setup:
-//   1. Go to aistudio.google.com, sign in with Google account
-//   2. Click "Get API Key" → create a new API key
-//   3. Add to .env:  GEMINI_API_KEY=your-api-key-here
-// Model: gemini-3.6-flash — fast, free-tier friendly, supports vision input (images + PDFs).
+// Google Gemini API configuration.
+// Model allowlist: gemini-3.6-flash — fast, free-tier friendly, supports vision input.
+// NOTE: This allowlist must be updated when Google retires or replaces the model.
+const ALLOWED_GEMINI_MODELS = ['gemini-3.6-flash'];
+
+const modelName = process.env.GEMINI_MODEL || 'gemini-3.6-flash';
+
+if (!ALLOWED_GEMINI_MODELS.includes(modelName)) {
+  const fatalErrorMsg = `FATAL: Invalid Gemini model name configured: ${modelName}. Expected one of: ${ALLOWED_GEMINI_MODELS.join(', ')}`;
+  console.error(fatalErrorMsg);
+  throw new Error(fatalErrorMsg);
+}
 
 let geminiModel;
 try {
@@ -13,12 +19,12 @@ try {
     throw new Error('GEMINI_API_KEY not set in .env');
   }
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-  const modelName = process.env.GEMINI_MODEL || 'gemini-3.6-flash';
   geminiModel = genAI.getGenerativeModel({ model: modelName });
   console.log(`Gemini AI client initialized (model: ${modelName})`);
 } catch (error) {
   console.warn('Gemini AI client initialization failed:', error.message);
 }
 
-module.exports = { geminiModel };
+module.exports = { geminiModel, modelName };
+
 

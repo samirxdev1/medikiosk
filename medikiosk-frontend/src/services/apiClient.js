@@ -1,7 +1,11 @@
 import axios from 'axios';
 
+// Default client timeout set to 35 seconds as a safety margin for LLM-backed endpoints.
+// Note: With Fix 1 (MINIMAL thinking level for gemini-3.6-flash), backend responses arrive in ~2-5s,
+// so this generous timeout is a buffer against rare transient network delays.
 const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
+  timeout: 35000,
   headers: {
     'Content-Type': 'application/json',
   },

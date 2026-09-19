@@ -39,7 +39,14 @@ const checkRedFlags = async (latestAnswerText, chiefComplaint) => {
     `;
     
     // Quick timeout wrapper so it never blocks
-    const responsePromise = geminiModel.generateContent(prompt);
+    const responsePromise = geminiModel.generateContent({
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: {
+        thinkingConfig: {
+          thinkingLevel: 'MINIMAL'
+        }
+      }
+    });
     
     // We can just rely on basic timeout or let it run since it's just one short call.
     // For safety, let's wrap in a manual timeout of 3000ms.

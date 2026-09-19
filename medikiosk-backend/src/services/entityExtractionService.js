@@ -103,7 +103,14 @@ ${ocrRawText}`;
   let result;
   try {
     result = await withTimeout(
-      geminiModel.generateContent(prompt),
+      geminiModel.generateContent({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: {
+          thinkingConfig: {
+            thinkingLevel: 'LOW'
+          }
+        }
+      }),
       DEFAULT_TIMEOUT_MS
     );
   } catch (err) {

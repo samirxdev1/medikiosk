@@ -28,16 +28,23 @@ export const startConversation = async (visitId, chiefComplaint) => {
 };
 
 export const nextTurn = async (conversationId, answer, inputMode) => {
-  const response = await fetch(`${API_BASE_URL}/converse/next`, {
-    method: 'POST',
-    headers: getAuthHeaders(),
-    body: JSON.stringify({ conversationId, answer, inputMode }),
-  });
-  const data = await response.json();
-  if (!response.ok || !data.success) {
-    throw new Error(data.message || 'Failed to process next turn');
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 35000);
+  try {
+    const response = await fetch(`${API_BASE_URL}/converse/next`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ conversationId, answer, inputMode }),
+      signal: controller.signal,
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) {
+      throw new Error(data.message || 'Failed to process next turn');
+    }
+    return data.data;
+  } finally {
+    clearTimeout(timeoutId);
   }
-  return data.data;
 };
 
 export const completeConversation = async (conversationId) => {
