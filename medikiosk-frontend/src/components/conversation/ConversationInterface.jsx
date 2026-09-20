@@ -5,6 +5,8 @@ import RedFlagAlert from './RedFlagAlert';
 import ThinkingOrb from '../common/ThinkingOrb';
 import VoiceInputButton from '../common/VoiceInputButton';
 import { Volume2, Send, CheckCircle2 } from 'lucide-react';
+import { useTextToSpeech } from '../../hooks/useTextToSpeech';
+import { useLanguage } from '../../context/LanguageContext';
 
 const ConversationInterface = ({
   messages = [],
@@ -25,6 +27,8 @@ const ConversationInterface = ({
 }) => {
   const [textInput, setTextInput] = useState('');
   const messagesEndRef = useRef(null);
+  const { playAudio, isPlayingAudio } = useTextToSpeech();
+  const { selectedLanguage } = useLanguage();
 
   // Auto-scroll smoothly to latest
   useEffect(() => {
@@ -39,18 +43,18 @@ const ConversationInterface = ({
     }
   };
 
+  const lastSpokenTextRef = useRef('');
+
   const handleReadAloud = () => {
-    if (currentQuestion && 'speechSynthesis' in window) {
-      // Basic fallback to browser TTS as requested, though project might use a custom hook
-      const utterance = new SpeechSynthesisUtterance(currentQuestion.text);
-      window.speechSynthesis.cancel(); // stop previous
-      window.speechSynthesis.speak(utterance);
+    if (currentQuestion?.text) {
+      lastSpokenTextRef.current = currentQuestion.text;
+      playAudio(currentQuestion.text, selectedLanguage);
     }
   };
 
-  // Auto-read each new AI question aloud
+  // Auto-read each new AI question aloud using Sarvam AI TTS
   useEffect(() => {
-    if (currentQuestion?.text) {
+    if (currentQuestion?.text && currentQuestion.text !== lastSpokenTextRef.current) {
       handleReadAloud();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

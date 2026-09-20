@@ -41,7 +41,7 @@ const transcribeAudio = async (audioBuffer, originalFilename, languageCode) => {
           ...formData.getHeaders()
         }
       }),
-      15000 // 15 seconds
+      30000 // 30 seconds
     );
     
     // Assuming response.data.transcript or something similar based on their typical STT output.
@@ -71,7 +71,22 @@ const transcribeAudio = async (audioBuffer, originalFilename, languageCode) => {
 };
 
 /**
- * Synthesizes speech from text using node-gtts.
+ * Helper to strip markdown formatting for cleaner TTS output
+ */
+const cleanTextForTTS = (text) => {
+  if (!text) return '';
+  return text
+    .replace(/\*{1,2}([^*]+)\*{1,2}/g, '$1') // Remove *bold* or _italic_
+    .replace(/#+\s*/g, '')                   // Remove headers
+    .replace(/[`~]/g, '')                    // Remove backticks / tildes
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1') // Replace links [text](url) with text
+    .replace(/[-*+]\s+/g, '')                // Remove list bullets
+    .replace(/\s+/g, ' ')                    // Normalize whitespace
+    .trim();
+};
+
+/**
+ * Synthesizes speech from text using Sarvam.ai TTS.
  * @param {string} text 
  * @param {string} languageCode 
  * @returns {Promise<{ audioBase64: string, fallbackUsed: boolean, actualLanguageUsed: string }>}
@@ -94,9 +109,11 @@ const synthesizeSpeech = async (text, languageCode) => {
     fallbackUsed = true;
   }
 
+  const cleanedText = cleanTextForTTS(text);
+
   try {
     const payload = {
-      inputs: [text],
+      inputs: [cleanedText],
       target_language_code: targetLang,
       speaker: 'shubh',
       model: 'bulbul:v3',
@@ -110,7 +127,7 @@ const synthesizeSpeech = async (text, languageCode) => {
           'Content-Type': 'application/json'
         }
       }),
-      15000
+      30000 // 30 seconds
     );
 
     // Sarvam API returns { audios: [ "base64_encoded_audio" ] }

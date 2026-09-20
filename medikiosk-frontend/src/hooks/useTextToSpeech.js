@@ -9,29 +9,51 @@ export const useTextToSpeech = () => {
   const { i18n } = useTranslation();
   const audioRef = useRef(null);
   const utteranceRef = useRef(null);
+  const playPromiseRef = useRef(null);
+
+  const currentTextRef = useRef('');
+  const inFlightTextRef = useRef('');
 
   // Cleanup on unmount
   useEffect(() => {
     return () => {
-      if (audioRef.current) {
-        audioRef.current.pause();
-      }
-      if ('speechSynthesis' in window && window.speechSynthesis.speaking) {
-        window.speechSynthesis.cancel();
-      }
+      stopAudio();
     };
   }, []);
 
   const stopAudio = () => {
     if (audioRef.current) {
-      audioRef.current.pause();
+      const prevAudio = audioRef.current;
       audioRef.current = null;
+
+      // Remove event listeners so old audio doesn't trigger state changes or fallbacks
+      prevAudio.onended = null;
+      prevAudio.onerror = null;
+
+      // Silently catch any in-flight play() promise rejection to avoid uncaught AbortError
+      if (playPromiseRef.current) {
+        playPromiseRef.current.catch(() => {});
+        playPromiseRef.current = null;
+      }
+
+      try {
+        prevAudio.pause();
+        prevAudio.currentTime = 0;
+        prevAudio.removeAttribute('src');
+        prevAudio.load();
+      } catch (e) {
+        // Ignore errors during tear-down of discarded element
+      }
     }
-    if ('speechSynthesis' in window) {
+
+    if ('speechSynthesis' in window && window.speechSynthesis.speaking) {
       window.speechSynthesis.cancel();
     }
+
     setIsPlayingAudio(false);
     setFallbackLang(null);
+    currentTextRef.current = '';
+    inFlightTextRef.current = '';
   };
 
   const playBrowserFallback = (text, targetLang) => {
@@ -67,6 +89,8 @@ export const useTextToSpeech = () => {
     utterance.onend = () => {
       setIsPlayingAudio(false);
       setFallbackLang(null);
+      currentTextRef.current = '';
+      inFlightTextRef.current = '';
     };
 
     utterance.onerror = (e) => {
@@ -74,6 +98,8 @@ export const useTextToSpeech = () => {
       setAudioError(true);
       setIsPlayingAudio(false);
       setFallbackLang(null);
+      currentTextRef.current = '';
+      inFlightTextRef.current = '';
       setTimeout(() => setAudioError(false), 3000);
     };
 
@@ -82,20 +108,41 @@ export const useTextToSpeech = () => {
   };
 
   const playAudio = async (text, langCode = null) => {
-    if (isPlayingAudio) {
-      stopAudio();
-      return; // Toggle behavior
-    }
-
-    setIsPlayingAudio(true);
-    setAudioError(false);
-    
     const targetLang = langCode || i18n.language || 'en';
 
+    // 1. If currently playing the exact same text, toggle off (user manual stop tap)
+    if (isPlayingAudio && text === currentTextRef.current) {
+      stopAudio();
+      return;
+    }
+
+    // 2. Point 3 Guard: If a network request for the EXACT SAME text is ALREADY in-flight,
+    // skip duplicate call (prevents React 18 Strict Mode double-fire duplicate /synthesize calls)
+    if (inFlightTextRef.current === text && text.trim().length > 0) {
+      return;
+    }
+
+    // Stop any existing audio/speech synthesis before starting new request
+    stopAudio();
+
+    if (!text || !text.trim()) return;
+
+    inFlightTextRef.current = text;
+    currentTextRef.current = text;
+    setIsPlayingAudio(true);
+    setAudioError(false);
+
     try {
-      // 1. Try Sarvam AI Backend Synthesis
+      // Fetch Sarvam AI synthesis from backend
       const data = await synthesizeVoice(text, targetLang);
-      
+
+      // Check if this request was superseded by a newer call while waiting for network
+      if (currentTextRef.current !== text) {
+        return; // Silently abandon stale request output
+      }
+
+      inFlightTextRef.current = '';
+
       if (data.fallbackUsed) {
         setFallbackLang(data.actualLanguageUsed);
       }
@@ -103,28 +150,48 @@ export const useTextToSpeech = () => {
       const audioSrc = `data:audio/wav;base64,${data.audioBase64}`;
       const audio = new Audio(audioSrc);
       audioRef.current = audio;
-      
+
       audio.onended = () => {
-        setIsPlayingAudio(false);
-        setFallbackLang(null);
-        audioRef.current = null;
+        if (audioRef.current === audio) {
+          setIsPlayingAudio(false);
+          setFallbackLang(null);
+          audioRef.current = null;
+          currentTextRef.current = '';
+          playPromiseRef.current = null;
+        }
       };
 
       audio.onerror = (e) => {
+        if (audioRef.current !== audio) return; // Ignore errors from stale audio instances
         console.error('HTMLAudioElement error playing base64 stream', e);
-        // Fallback to browser
         playBrowserFallback(text, targetLang);
       };
 
-      await audio.play();
+      // Safely play audio and store promise
+      const playPromise = audio.play();
+      playPromiseRef.current = playPromise;
+
+      await playPromise;
 
     } catch (err) {
+      inFlightTextRef.current = '';
+
+      // Point 2 Check: Distinguish intentional interruption (AbortError) from genuine failure
+      const isAbortError =
+        err?.name === 'AbortError' ||
+        (typeof err?.message === 'string' && err.message.toLowerCase().includes('interrupted'));
+
+      if (isAbortError) {
+        // Intentionally interrupted by stopAudio() or superseded by new speak() call.
+        // Silently return without logging error or triggering Web Speech API fallback.
+        return;
+      }
+
       console.error('Backend TTS failed, falling back to browser API', err);
-      // 2. Fallback to native Web Speech API
+      // Fallback to native Web Speech API ONLY for genuine failures
       playBrowserFallback(text, targetLang);
     }
   };
 
-  return { playAudio, isPlayingAudio, audioError, fallbackLang };
+  return { playAudio, stopAudio, isPlayingAudio, audioError, fallbackLang };
 };
-

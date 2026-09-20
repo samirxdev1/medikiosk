@@ -4,25 +4,24 @@ import { usePatient } from '../context/PatientContext';
 import { useVisit } from '../context/VisitContext';
 import DocumentUploader from '../components/documents/DocumentUploader';
 import DocumentTimeline from '../components/documents/DocumentTimeline';
+import { useTextToSpeech } from '../hooks/useTextToSpeech';
+import { useLanguage } from '../context/LanguageContext';
 
 const DocumentUploadPage = () => {
   const navigate = useNavigate();
   const { patient } = usePatient();
   const { visitId } = useVisit();
   const [hasStarted, setHasStarted] = useState(false);
+  const { playAudio, stopAudio } = useTextToSpeech();
+  const { selectedLanguage } = useLanguage();
 
   useEffect(() => {
-    // Accessibility: Auto-read on mount
+    // Accessibility: Auto-read on mount using Sarvam TTS
     const introText = "If you have any old prescriptions, lab reports, or discharge papers, you can show them to us here. This is optional.";
-    if ('speechSynthesis' in window) {
-       const utterance = new SpeechSynthesisUtterance(introText);
-       window.speechSynthesis.speak(utterance);
-    }
+    playAudio(introText, selectedLanguage);
     
     return () => {
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
+      stopAudio();
     };
   }, []);
 
