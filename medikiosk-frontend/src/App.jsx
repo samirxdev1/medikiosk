@@ -4,6 +4,7 @@ import { LanguageProvider } from './context/LanguageContext';
 import { AuthProvider } from './context/AuthContext';
 import { PatientProvider } from './context/PatientContext';
 import { VisitProvider } from './context/VisitContext';
+import { PhysicianAuthProvider } from './context/PhysicianAuthContext';
 import AppRoutes from './routes';
 
 function App() {
@@ -13,7 +14,9 @@ function App() {
         <AuthProvider>
           <PatientProvider>
             <VisitProvider>
-              <AppRoutes />
+              <PhysicianAuthProvider>
+                <AppRoutes />
+              </PhysicianAuthProvider>
             </VisitProvider>
           </PatientProvider>
         </AuthProvider>
@@ -23,3 +26,4 @@ function App() {
 }
 
 export default App;
+

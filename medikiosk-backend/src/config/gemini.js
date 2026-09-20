@@ -3,9 +3,11 @@ const { GoogleGenerativeAI } = require('@google/generative-ai');
 // Google Gemini API configuration.
 // Model allowlist: gemini-3.6-flash — fast, free-tier friendly, supports vision input.
 // NOTE: This allowlist must be updated when Google retires or replaces the model.
-const ALLOWED_GEMINI_MODELS = ['gemini-3.6-flash'];
+// const ALLOWED_GEMINI_MODELS = ['gemini-3.6-flash'];
+const ALLOWED_GEMINI_MODELS = ['gemini-3.1-flash-lite'];
 
-const modelName = process.env.GEMINI_MODEL || 'gemini-3.6-flash';
+// const modelName = process.env.GEMINI_MODEL || 'gemini-3.6-flash';
+const modelName = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
 
 if (!ALLOWED_GEMINI_MODELS.includes(modelName)) {
   const fatalErrorMsg = `FATAL: Invalid Gemini model name configured: ${modelName}. Expected one of: ${ALLOWED_GEMINI_MODELS.join(', ')}`;

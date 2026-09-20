@@ -107,18 +107,43 @@ const SummaryPage = () => {
     } catch (err) {
       console.error('Summary generation failed', err);
 
-      // Silent 1-time retry for transient network errors or timeouts before showing error screen.
-      // Leverages backend cache if summary was saved right before client timeout.
-      if (!silentRetryAttemptedRef.current && !(err.response?.status === 400 && err.response?.data?.error === 'CONVERSATION_NOT_COMPLETED')) {
+      // Detect quota/rate-limit errors explicitly — do NOT retry these, they will keep failing
+      // and waste the remaining quota. The backend returns 429 with error code SUMMARY_QUOTA_EXCEEDED.
+      const isQuotaError =
+        err.status === 429 ||
+        err.code === 'SUMMARY_QUOTA_EXCEEDED' ||
+        err.code === 'DIALOGUE_QUOTA_EXCEEDED' ||
+        err.code === 'EXTRACTION_QUOTA_EXCEEDED' ||
+        (typeof err.message === 'string' && err.message.toLowerCase().includes('quota'));
+
+      const isConversationNotCompleted =
+        err.status === 400 && err.code === 'CONVERSATION_NOT_COMPLETED';
+
+      // Silent 1-time retry ONLY for transient network/timeout errors — never for quota or validation errors.
+      if (
+        !silentRetryAttemptedRef.current &&
+        !isQuotaError &&
+        !isConversationNotCompleted
+      ) {
         silentRetryAttemptedRef.current = true;
-        console.log('[SummaryPage] Retrying summary generation silently...');
+        console.log('[SummaryPage] Retrying summary generation silently (transient error)...');
         return handleGenerate();
       }
 
-      let errorText = t("Don't worry, all the information you shared is safely saved. Please try again.");
-      if (err.response?.status === 400 && err.response?.data?.error === 'CONVERSATION_NOT_COMPLETED') {
-         errorText = t("It looks like your conversation isn't finished yet.");
+      let errorText;
+      if (isQuotaError) {
+        // Specific, actionable message for quota exhaustion — tell the user to wait
+        errorText = t(
+          'The AI summary service is temporarily busy. Please wait about a minute and tap "Try Again" — all your information is safely saved.'
+        );
+      } else if (isConversationNotCompleted) {
+        errorText = t("It looks like your conversation isn't finished yet.");
+      } else {
+        errorText = t("We had a bit of trouble generating your final summary. Don't worry, all the information you shared is safely saved. Please try again.");
       }
+
+      // Reset the silent-retry flag so the manual "Try Again" button can attempt a fresh retry
+      // (but still skip auto-silent-retry to avoid storm on repeated manual taps during quota window)
       setErrorMsg(errorText);
       setStatus('error');
     }
