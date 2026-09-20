@@ -14,11 +14,11 @@ const getAuthHeaders = (isFormData = false) => {
   return headers;
 };
 
-export const startConversation = async (visitId, chiefComplaint) => {
+export const startConversation = async (visitId, chiefComplaint, languageCode = 'en') => {
   const response = await fetch(`${API_BASE_URL}/converse/start`, {
     method: 'POST',
     headers: getAuthHeaders(),
-    body: JSON.stringify({ visitId, chiefComplaint }),
+    body: JSON.stringify({ visitId, chiefComplaint, languageCode }),
   });
   const data = await response.json();
   if (!response.ok || !data.success) {

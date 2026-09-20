@@ -20,10 +20,13 @@ const withTimeout = (promise, ms = 30000) => {
  * @param {string} chiefComplaint
  * @param {boolean} isAyushMode
  */
-const generateNextQuestion = async (history, chiefComplaint, isAyushMode) => {
+const generateNextQuestion = async (history, chiefComplaint, isAyushMode, languageCode = 'en') => {
   const formattedHistory = history.map(msg => 
     `${msg.role === 'patient' ? 'Patient' : 'Assistant'}: ${msg.text}`
   ).join('\n');
+
+  const languageMap = { 'en': 'English', 'hi': 'Hindi', 'gu': 'Gujarati', 'mr': 'Marathi' };
+  const languageName = languageMap[languageCode] || 'English';
 
   let ayushInstructions = "";
   if (isAyushMode) {
@@ -56,6 +59,7 @@ const generateNextQuestion = async (history, chiefComplaint, isAyushMode) => {
       "touchOptions": ["option1", "option2", ...] or null, // Provide 3-5 short tap-friendly options if the question is naturally multiple-choice (e.g. yes/no, common symptoms).
       "isReadyToComplete": true or false // true ONLY once a reasonably complete history has been gathered across all categories.
     }
+    7. Respond with valid JSON only. The JSON keys must remain in English exactly as specified. The VALUES for 'question' and 'touchOptions' must be written in ${languageName}, in a way a first-time, low-literacy patient can understand.
 
     CONVERSATION HISTORY SO FAR:
     ${formattedHistory}
@@ -63,33 +67,50 @@ const generateNextQuestion = async (history, chiefComplaint, isAyushMode) => {
     Now, based on the conversation history, generate the NEXT question. Output ONLY valid JSON.
   `;
 
-  try {
-    const result = await withTimeout(
-      geminiModel.generateContent({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: {
-          thinkingConfig: {
-            thinkingLevel: 'MINIMAL'
-          }
-        }
-      }),
-      30000
-    );
-    const text = result.response.text();
-    
-    const jsonStr = text.replace(/```json/gi, '').replace(/```/g, '').trim();
-    let data;
+  let attempt = 0;
+  let lastError;
+  while (attempt < 2) {
     try {
-      data = JSON.parse(jsonStr);
-    } catch (parseError) {
-      throw new Error('PARSE_FAILED');
-    }
+      const result = await withTimeout(
+        geminiModel.generateContent({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: {
+            thinkingConfig: {
+              thinkingLevel: 'MINIMAL'
+            }
+          }
+        }),
+        30000
+      );
+      const text = result.response.text();
+      
+      const jsonStr = text.replace(/```json/gi, '').replace(/```/g, '').trim();
+      let data;
+      try {
+        data = JSON.parse(jsonStr);
+      } catch (parseError) {
+        console.error(`Gemini AI API JSON parse failed on attempt ${attempt + 1}. Raw output:`, text);
+        throw new Error('PARSE_FAILED');
+      }
 
-    if (!data.question) {
-      throw new Error('PARSE_FAILED'); // missing key fields
-    }
+      if (!data.question) {
+        console.error(`Gemini AI API JSON missing 'question' field on attempt ${attempt + 1}. Raw output:`, text);
+        throw new Error('PARSE_FAILED'); // missing key fields
+      }
 
-    return data;
+      return data;
+    } catch (error) {
+      lastError = error;
+      if (error.message !== 'PARSE_FAILED') {
+        break; // Don't retry non-parse errors
+      }
+      attempt++;
+    }
+  }
+
+  // Handle final error
+  try {
+    throw lastError;
   } catch (error) {
     if (error.message === 'TIMEOUT') {
       console.error("Gemini AI API call timed out in dialogue generation (30s)");

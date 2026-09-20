@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import ConversationInterface from '../components/conversation/ConversationInterface';
 import { startConversation, nextTurn, completeConversation, getConversation, transcribeVoice } from '../services/conversationService';
 import { useLanguage } from '../context/LanguageContext';
+import { useTranslation } from 'react-i18next';
 
 const ConversationPage = () => {
   const navigate = useNavigate();
@@ -12,9 +13,11 @@ const ConversationPage = () => {
   const [visitId, setVisitId] = useState(null);
   const [messages, setMessages] = useState([]);
   
+  const { t } = useTranslation();
+  
   // Initial state maps to the Chief Complaint prompt
   const [currentQuestion, setCurrentQuestion] = useState({
-    text: "What brings you in today?",
+    text: t('conversation.initialQuestion', "What brings you in today?"),
     type: "open_ended",
     touchOptions: null
   });
@@ -110,7 +113,7 @@ const ConversationPage = () => {
     setMessages(prev => [...prev, newMessage]);
 
     try {
-      const result = await startConversation(visitId, cleanComplaint);
+      const result = await startConversation(visitId, cleanComplaint, selectedLanguage);
       
       setConversationId(result.conversationId);
       sessionStorage.setItem('conversationId', result.conversationId);

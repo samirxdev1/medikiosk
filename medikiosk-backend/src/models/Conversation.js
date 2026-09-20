@@ -13,6 +13,10 @@ const conversationSchema = new mongoose.Schema({
     type: String,
     default: null
   },
+  languageCode: {
+    type: String,
+    default: 'en'
+  },
   messages: [{
     role: { type: String, enum: ['system', 'assistant', 'patient'], default: 'assistant' },
     text: { type: String },

@@ -2,8 +2,8 @@ const os = require('os');
 const path = require('path');
 const fs = require('fs');
 const FormData = require('form-data');
-const gTTS = require('node-gtts');
-const { sarvamClient } = require('../config/sarvam');
+const axios = require('axios');
+const { sarvamClient, SARVAM_API_KEY } = require('../config/sarvam');
 const AppError = require('../utils/AppError');
 
 const withTimeout = (promise, ms) => {
@@ -29,8 +29,8 @@ const transcribeAudio = async (audioBuffer, originalFilename, languageCode) => {
       contentType: 'audio/webm' // Typically the upload content-type from browser, let form-data handle boundary
     });
     
-    formData.append('model', 'saaras:v3'); 
-    formData.append('mode', 'transcribe'); 
+    formData.append('model', 'saaras:v1'); 
+    formData.append('prompt', ''); // Optional prompt
     if (languageCode) {
       formData.append('language_code', languageCode);
     } 
@@ -77,38 +77,49 @@ const transcribeAudio = async (audioBuffer, originalFilename, languageCode) => {
  * @returns {Promise<{ audioBase64: string, fallbackUsed: boolean, actualLanguageUsed: string }>}
  */
 const synthesizeSpeech = async (text, languageCode) => {
-  let actualLang = languageCode.toLowerCase().split('-')[0]; // Extract base language (e.g. "hi" from "hi-IN")
+  let actualLang = languageCode.toLowerCase().split('-')[0];
   let fallbackUsed = false;
   
-  // Natively supported list by node-gtts varies, but typically includes 'en', 'hi'.
-  // We'll fallback Gujarati ('gu') to Hindi ('hi') or English ('en').
-  if (actualLang === 'gu') {
+  const sarvamLangMap = {
+    'en': 'en-IN',
+    'hi': 'hi-IN',
+    'gu': 'gu-IN',
+    'mr': 'mr-IN'
+  };
+
+  let targetLang = sarvamLangMap[actualLang];
+  if (!targetLang) {
+    targetLang = 'hi-IN';
     actualLang = 'hi';
     fallbackUsed = true;
   }
 
-  // Double check basic fallbacks just in case
-  if (!['en', 'hi', 'mr'].includes(actualLang)) {
-    actualLang = 'en';
-    fallbackUsed = true;
-  }
-
-  const tempFilePath = path.join(os.tmpdir(), `tts_${Date.now()}_${Math.floor(Math.random() * 1000)}.mp3`);
-
   try {
-    const ttsPromise = new Promise((resolve, reject) => {
-      const gtts = new gTTS(text, actualLang);
-      gtts.save(tempFilePath, (err) => {
-        if (err) return reject(err);
-        resolve();
-      });
-    });
+    const payload = {
+      inputs: [text],
+      target_language_code: targetLang,
+      speaker: 'shubh',
+      model: 'bulbul:v3',
+      pace: 1.0
+    };
 
-    await withTimeout(ttsPromise, 15000);
+    const response = await withTimeout(
+      axios.post('https://api.sarvam.ai/text-to-speech', payload, {
+        headers: {
+          'api-subscription-key': SARVAM_API_KEY,
+          'Content-Type': 'application/json'
+        }
+      }),
+      15000
+    );
 
-    const audioBuffer = await fs.promises.readFile(tempFilePath);
-    const audioBase64 = audioBuffer.toString('base64');
+    // Sarvam API returns { audios: [ "base64_encoded_audio" ] }
+    const audioBase64 = response.data.audios && response.data.audios[0] ? response.data.audios[0] : '';
     
+    if (!audioBase64) {
+      throw new Error('No audio returned from Sarvam API');
+    }
+
     return {
       audioBase64,
       fallbackUsed,
@@ -119,17 +130,8 @@ const synthesizeSpeech = async (text, languageCode) => {
     if (error.message === 'TIMEOUT') {
       throw new AppError('SYNTHESIS_SERVICE_FAILED', 502, 'TTS service timed out');
     }
-    console.error('node-gtts error:', error);
+    console.error('Sarvam TTS error:', error.response?.data || error.message);
     throw new AppError('SYNTHESIS_SERVICE_FAILED', 502, 'TTS service failed');
-  } finally {
-    // Guaranteed cleanup
-    if (fs.existsSync(tempFilePath)) {
-      try {
-        fs.unlinkSync(tempFilePath);
-      } catch (cleanupError) {
-        console.error('Error cleaning up TTS temp file:', cleanupError);
-      }
-    }
   }
 };
 

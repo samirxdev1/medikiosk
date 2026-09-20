@@ -561,7 +561,8 @@ a generic message — raw error details are never exposed to the client, only lo
 ```json
 {
   "visitId": "...",
-  "chiefComplaint": "chest pain"
+  "chiefComplaint": "chest pain",
+  "languageCode": "en"
 }
 ```
 **Success Response (201):**
@@ -810,7 +811,7 @@ a generic message — raw error details are never exposed to the client, only lo
 **Notes:** Standalone STT utility — frontend should take the returned `transcribedText` and pass it as the `answer` field to `POST /api/converse/next` separately. Returns a 200 with empty string if audio is silent.
 
 ## POST /api/voice/synthesize
-**Description:** Converts AI question text into speech audio via `node-gtts`.
+**Description:** Converts AI question text into speech audio via Sarvam.ai's Bulbul API.
 **Auth Required:** Yes (JWT Bearer token)
 **Request Body:**
 ```json
@@ -836,7 +837,7 @@ a generic message — raw error details are never exposed to the client, only lo
 - 401: Unauthorized
 - 502: SYNTHESIS_SERVICE_FAILED
 **Tested:** ✅
-**Notes:** Uses node-gtts (free, no API key). Gujarati is not natively supported — falls back to Hindi/English with `fallbackUsed: true` in response. Audio returned as base64 to keep consistent JSON response shape across the API (trade-off is larger payload size compared to direct binary streaming).
+**Notes:** Uses Sarvam AI's Bulbul API (`bulbul:v3`). Unsupported languages (like Gujarati) fall back to English with `fallbackUsed: true` in response. Audio returned as base64 to keep consistent JSON response shape across the API (trade-off is larger payload size compared to direct binary streaming).
 
 ## POST /api/physician/seed-demo-account
 **Description:** (DEV/DEMO CONVENIENCE ONLY) Creates or resets a demo physician account (`staffId: "DEMO001"`, `password: "demo1234"`).

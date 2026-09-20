@@ -9,8 +9,9 @@ const { checkRedFlags } = require('../services/redFlagService');
 
 exports.startConversation = async (req, res, next) => {
   try {
-    const { visitId, chiefComplaint } = req.body;
+    const { visitId, chiefComplaint, languageCode } = req.body;
     const cleanComplaint = typeof chiefComplaint === 'string' ? chiefComplaint.trim() : chiefComplaint;
+    const validLanguageCode = ['en', 'hi', 'gu', 'mr'].includes(languageCode) ? languageCode : 'en';
     
     if (!visitId || !cleanComplaint) {
       throw new AppError('MISSING_REQUIRED_FIELD', 400, 'visitId and chiefComplaint are required');
@@ -32,6 +33,7 @@ exports.startConversation = async (req, res, next) => {
       visitId,
       patientId: visit.patientId,
       chiefComplaint: cleanComplaint,
+      languageCode: validLanguageCode,
       isAyushMode,
       messages: [],
       redFlags: [],
@@ -39,7 +41,7 @@ exports.startConversation = async (req, res, next) => {
     });
     
     // Generate first question
-    const aiResponse = await generateNextQuestion([], cleanComplaint, isAyushMode);
+    const aiResponse = await generateNextQuestion([], cleanComplaint, isAyushMode, validLanguageCode);
     
     conversation.messages.push({
       role: 'assistant',
@@ -111,7 +113,7 @@ exports.nextQuestion = async (req, res, next) => {
     
     let aiResponse;
     try {
-      aiResponse = await generateNextQuestion(historyForAI, conversation.chiefComplaint, conversation.isAyushMode);
+      aiResponse = await generateNextQuestion(historyForAI, conversation.chiefComplaint, conversation.isAyushMode, conversation.languageCode);
     } catch (error) {
       throw error;
     }

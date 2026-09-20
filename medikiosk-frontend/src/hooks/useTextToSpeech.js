@@ -1,134 +1,128 @@
 import { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-
-let hasLoggedVoicesDiagnostic = false;
+import { synthesizeVoice } from '../services/languageService';
 
 export const useTextToSpeech = () => {
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [audioError, setAudioError] = useState(false);
   const [fallbackLang, setFallbackLang] = useState(null);
   const { i18n } = useTranslation();
+  const audioRef = useRef(null);
   const utteranceRef = useRef(null);
 
-  // Diagnostic: Log available voices once on app load
+  // Cleanup on unmount
   useEffect(() => {
-    if (!('speechSynthesis' in window) || hasLoggedVoicesDiagnostic) return;
-
-    const printVoicesDiagnostic = () => {
-      const voices = window.speechSynthesis.getVoices();
-      if (voices && voices.length > 0) {
-        hasLoggedVoicesDiagnostic = true;
-        console.group('🔊 MediKiosk Web Speech API Voices Diagnostic');
-        console.table(
-          voices.map((v) => ({
-            name: v.name,
-            lang: v.lang,
-            localService: v.localService,
-          }))
-        );
-        console.groupEnd();
-      }
-    };
-
-    printVoicesDiagnostic();
-
-    if (!hasLoggedVoicesDiagnostic) {
-      window.speechSynthesis.onvoiceschanged = printVoicesDiagnostic;
-    }
-
     return () => {
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
       if ('speechSynthesis' in window && window.speechSynthesis.speaking) {
         window.speechSynthesis.cancel();
       }
     };
   }, []);
 
-  /**
-   * Voice selection with fallback chain: exact requested lang -> hi -> en -> default
-   */
-  const findBestVoice = (targetLang, voices) => {
-    if (!voices || voices.length === 0) return { voice: null, fallback: null };
-
-    const langLower = targetLang.toLowerCase();
-
-    // 1. Check exact requested language match
-    const exactVoice = voices.find(
-      (v) => v.lang.toLowerCase().startsWith(langLower) || v.lang.toLowerCase().includes(langLower)
-    );
-    if (exactVoice) {
-      return { voice: exactVoice, fallback: null };
+  const stopAudio = () => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
     }
-
-    // 2. Fallback to Hindi ('hi') if target wasn't Hindi
-    if (!langLower.startsWith('hi')) {
-      const hiVoice = voices.find(
-        (v) => v.lang.toLowerCase().startsWith('hi') || v.lang.toLowerCase().includes('hi')
-      );
-      if (hiVoice) {
-        return { voice: hiVoice, fallback: 'hi' };
-      }
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
     }
-
-    // 3. Fallback to English ('en')
-    if (!langLower.startsWith('en')) {
-      const enVoice = voices.find(
-        (v) => v.lang.toLowerCase().startsWith('en') || v.lang.toLowerCase().includes('en')
-      );
-      if (enVoice) {
-        return { voice: enVoice, fallback: 'en' };
-      }
-    }
-
-    // 4. Return default system voice
-    return { voice: voices[0] || null, fallback: 'en' };
+    setIsPlayingAudio(false);
+    setFallbackLang(null);
   };
 
-  const playAudio = (text, langCode = null) => {
+  const playBrowserFallback = (text, targetLang) => {
     if (!('speechSynthesis' in window)) {
-      console.warn('Web Speech API is not supported in this browser.');
       setAudioError(true);
       setTimeout(() => setAudioError(false), 3000);
       return;
     }
 
-    if (isPlayingAudio) {
-      window.speechSynthesis.cancel();
-      setIsPlayingAudio(false);
-      setFallbackLang(null);
-      return;
-    }
-
-    window.speechSynthesis.cancel(); // Stop ongoing speech
-    setAudioError(false);
-    setIsPlayingAudio(true);
-
-    const targetLang = langCode || i18n.language || 'en';
     const voices = window.speechSynthesis.getVoices();
-    const { voice, fallback } = findBestVoice(targetLang, voices);
-
-    setFallbackLang(fallback);
+    const langLower = targetLang.toLowerCase();
+    
+    // Find best voice
+    let voice = voices.find(v => v.lang.toLowerCase().includes(langLower));
+    if (!voice && !langLower.startsWith('hi')) {
+      voice = voices.find(v => v.lang.toLowerCase().includes('hi'));
+      if (voice) setFallbackLang('hi');
+    }
+    if (!voice && !langLower.startsWith('en')) {
+      voice = voices.find(v => v.lang.toLowerCase().includes('en'));
+      if (voice) setFallbackLang('en');
+    }
+    if (!voice) voice = voices[0];
 
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = voice ? voice.lang : targetLang;
-    if (voice) utterance.voice = voice;
-    utteranceRef.current = utterance;
+    if (voice) {
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
+    } else {
+      utterance.lang = targetLang;
+    }
 
     utterance.onend = () => {
       setIsPlayingAudio(false);
       setFallbackLang(null);
-      utteranceRef.current = null;
     };
 
-    utterance.onerror = (event) => {
-      console.error('Web Speech API synthesis error:', event);
+    utterance.onerror = (e) => {
+      console.error('Browser TTS fallback failed', e);
       setAudioError(true);
       setIsPlayingAudio(false);
       setFallbackLang(null);
-      utteranceRef.current = null;
       setTimeout(() => setAudioError(false), 3000);
     };
 
+    utteranceRef.current = utterance;
     window.speechSynthesis.speak(utterance);
+  };
+
+  const playAudio = async (text, langCode = null) => {
+    if (isPlayingAudio) {
+      stopAudio();
+      return; // Toggle behavior
+    }
+
+    setIsPlayingAudio(true);
+    setAudioError(false);
+    
+    const targetLang = langCode || i18n.language || 'en';
+
+    try {
+      // 1. Try Sarvam AI Backend Synthesis
+      const data = await synthesizeVoice(text, targetLang);
+      
+      if (data.fallbackUsed) {
+        setFallbackLang(data.actualLanguageUsed);
+      }
+
+      const audioSrc = `data:audio/wav;base64,${data.audioBase64}`;
+      const audio = new Audio(audioSrc);
+      audioRef.current = audio;
+      
+      audio.onended = () => {
+        setIsPlayingAudio(false);
+        setFallbackLang(null);
+        audioRef.current = null;
+      };
+
+      audio.onerror = (e) => {
+        console.error('HTMLAudioElement error playing base64 stream', e);
+        // Fallback to browser
+        playBrowserFallback(text, targetLang);
+      };
+
+      await audio.play();
+
+    } catch (err) {
+      console.error('Backend TTS failed, falling back to browser API', err);
+      // 2. Fallback to native Web Speech API
+      playBrowserFallback(text, targetLang);
+    }
   };
 
   return { playAudio, isPlayingAudio, audioError, fallbackLang };

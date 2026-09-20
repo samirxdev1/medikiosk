@@ -8,6 +8,7 @@ import { getDepartments, startVisit } from '../../services/authService';
 import { usePatient } from '../../context/PatientContext';
 import { useVisit } from '../../context/VisitContext';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 
 const DepartmentSelector = () => {
   const { t } = useTranslation();
@@ -16,6 +17,7 @@ const DepartmentSelector = () => {
   const { patient, clearPatient } = usePatient();
   const { setVisit } = useVisit();
   const { logout } = useAuth();
+  const { selectedLanguage } = useLanguage();
 
   const [departments, setDepartments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -138,7 +140,7 @@ const DepartmentSelector = () => {
                           <Stethoscope className="w-6 h-6" />
                         </div>
                         <span className="font-medium text-body leading-tight flex-1">
-                          {t('departments.' + dept.code, dept.name)}
+                          {dept.name[selectedLanguage] || dept.name.en || dept.name}
                         </span>
                       </motion.button>
                     ))}
@@ -167,7 +169,7 @@ const DepartmentSelector = () => {
                           <Leaf className="w-6 h-6" />
                         </div>
                         <span className="font-medium text-body leading-tight flex-1">
-                          {t('departments.' + dept.code, dept.name)}
+                          {dept.name[selectedLanguage] || dept.name.en || dept.name}
                         </span>
                       </motion.button>
                     ))}
@@ -193,7 +195,7 @@ const DepartmentSelector = () => {
           
           <div className="w-full bg-base rounded-xl p-6 border border-border mb-8 text-center">
             <p className="text-lg font-bold text-primary mb-1">
-              {t('departments.' + selectedCode, departments.find(d => d.code === selectedCode)?.name)}
+              {departments.find(d => d.code === selectedCode)?.name[selectedLanguage] || departments.find(d => d.code === selectedCode)?.name.en || departments.find(d => d.code === selectedCode)?.name}
             </p>
             <p className="text-body text-ink-muted">
               {t('auth.atHospital', 'at')} {hospitalName}

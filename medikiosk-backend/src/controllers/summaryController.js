@@ -71,6 +71,9 @@ exports.generateSummary = async (req, res, next) => {
     const conversationHistory = conversation.messages.map(m => 
       `${m.role === 'patient' ? 'Patient' : 'Assistant'}: ${m.text}`
     ).join('\n');
+    
+    const languageMap = { 'en': 'English', 'hi': 'Hindi', 'gu': 'Gujarati', 'mr': 'Marathi' };
+    const languageName = languageMap[conversation.languageCode || 'en'] || 'English';
 
     let documentSummary = "";
     documents.forEach(doc => {
@@ -96,6 +99,7 @@ exports.generateSummary = async (req, res, next) => {
 
     const prompt = `
       You are a clinical assistant. Synthesize the following patient data into a STANDARD CLINICAL FORMAT.
+      Note: The conversation was conducted in ${languageName}.
       
       Chief Complaint: "${conversation.chiefComplaint}"
       
