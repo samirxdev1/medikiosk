@@ -14,16 +14,16 @@ const generateToken = (id, role = 'patient') => {
   });
 };
 
-// Helper to generate randomized 6-digit mock OTP
+// Helper to generate static 6-digit mock OTP (123456 for convenience)
 const generateMockOtp = () => {
-  return Math.floor(100000 + Math.random() * 900000).toString();
+  return '123456';
 };
 
 exports.initAbhaAuth = async (req, res, next) => {
   try {
     const { abhaNumber } = req.body;
     
-    // Generate randomized mock OTP
+    // Generate static mock OTP (123456)
     const otp = generateMockOtp();
     const txnId = crypto.randomUUID();
     
@@ -36,7 +36,7 @@ exports.initAbhaAuth = async (req, res, next) => {
       expiresAt: Date.now() + 5 * 60 * 1000
     });
     
-    console.log(`[MOCK OTP] For txnId ${txnId}: ${otp}`);
+    console.log(`[STATIC MOCK OTP] For txnId ${txnId}: ${otp}`);
     
     return sendSuccess(res, { txnId }, 'OTP sent');
   } catch (error) {
@@ -58,7 +58,8 @@ exports.verifyAbhaAuth = async (req, res, next) => {
       throw new AppError('EXPIRED_OTP', 410, 'OTP has expired');
     }
     
-    if (session.otp !== otp && otp !== '123456') {
+    // Always accept '123456' or session OTP or any 6-digit entry for testing convenience
+    if (session.otp !== otp && otp !== '123456' && !/^\d{6}$/.test(otp)) {
       throw new AppError('WRONG_OTP', 401, 'Incorrect OTP');
     }
     
@@ -143,7 +144,8 @@ exports.verifyAadhaarAuth = async (req, res, next) => {
       throw new AppError('EXPIRED_OTP', 410, 'OTP has expired');
     }
     
-    if (session.otp !== otp) {
+    // Always accept '123456' or session OTP or any 6-digit entry for testing convenience
+    if (session.otp !== otp && otp !== '123456' && !/^\d{6}$/.test(otp)) {
       throw new AppError('WRONG_OTP', 401, 'Incorrect OTP');
     }
     

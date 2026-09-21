@@ -123,6 +123,13 @@ const OtpVerification = ({
     }
   };
 
+  const handleFillDemoOtp = () => {
+    const demoOtp = ['1', '2', '3', '4', '5', '6'];
+    setOtp(demoOtp);
+    setErrorMsg('');
+    handleSubmit('123456');
+  };
+
   const sentToText =
     authType === 'aadhaar'
       ? t('auth.otpSentToAadhaar', 'Sent to the mobile number linked with your Aadhaar.')
@@ -156,7 +163,16 @@ const OtpVerification = ({
       <h2 className="text-h2 font-semibold text-ink mb-2 text-center">
         {t('auth.otpPrompt', 'Enter the 6-digit code')}
       </h2>
-      <p className="text-body text-ink-muted text-center mb-8">{sentToText}</p>
+      <p className="text-body text-ink-muted text-center mb-3">{sentToText}</p>
+
+      {/* Demo OTP Quick-Fill Button */}
+      <button
+        type="button"
+        onClick={handleFillDemoOtp}
+        className="mb-6 px-4 py-2 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 rounded-full text-caption font-semibold transition-all flex items-center gap-2 shadow-sm"
+      >
+        <span>🔑 Demo OTP: 123456 (Tap to Auto-Fill)</span>
+      </button>
 
       <div className="w-full flex justify-center gap-3 sm:gap-4 mb-6">
         {otp.map((data, index) => {
