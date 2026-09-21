@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 
 import { useSession } from '../hooks/useSession';
 import { useTextToSpeech } from '../hooks/useTextToSpeech';
+import { useLanguage } from '../context/LanguageContext';
 import { generateSummary, getSummary } from '../services/summaryService';
 import { getFhirRecord } from '../services/patientService';
 
@@ -19,6 +20,7 @@ const SummaryPage = () => {
   const { t, i18n } = useTranslation();
   const { visitId, patient, completeJourney } = useSession();
   const { playAudio, isPlayingAudio } = useTextToSpeech();
+  const { selectedLanguage } = useLanguage();
 
   const [status, setStatus] = useState('generating'); // 'generating', 'success', 'error', 'closing'
   const [summary, setSummary] = useState(null);
@@ -86,15 +88,19 @@ const SummaryPage = () => {
       setStatus('success');
       
       // 3. Prepare audio text
-      const name = patient?.name || t('Patient');
+      const name = patient?.name || t('Patient', 'Patient');
       const cc = generatedSummary.structuredSummary?.chiefComplaint || '';
       
       // We read a translated version
-      const audioText = t('Thank you {{name}}. We have recorded that you came in today because of {{cc}}. Your doctor will have your complete information when you go in for your consultation.', { name, cc });
+      const audioText = t('summary.readAloudText', {
+        defaultValue: 'Thank you {{name}}. We have recorded that you came in today because of {{cc}}. Your doctor will have your complete information when you go in for your consultation.',
+        name,
+        cc
+      });
       
       // Small delay before starting audio to let UI render
       setTimeout(() => {
-        playAudio(audioText, i18n.language);
+        playAudio(audioText, selectedLanguage);
         audioStartedRef.current = true;
       }, 500);
 
@@ -134,12 +140,13 @@ const SummaryPage = () => {
       if (isQuotaError) {
         // Specific, actionable message for quota exhaustion — tell the user to wait
         errorText = t(
+          'summary.quotaError',
           'The AI summary service is temporarily busy. Please wait about a minute and tap "Try Again" — all your information is safely saved.'
         );
       } else if (isConversationNotCompleted) {
-        errorText = t("It looks like your conversation isn't finished yet.");
+        errorText = t('summary.notCompletedError', "It looks like your conversation isn't finished yet.");
       } else {
-        errorText = t("We had a bit of trouble generating your final summary. Don't worry, all the information you shared is safely saved. Please try again.");
+        errorText = t('summary.errorSubtext', "We had a bit of trouble generating your final summary. Don't worry, all the information you shared is safely saved. Please try again.");
       }
 
       // Reset the silent-retry flag so the manual "Try Again" button can attempt a fresh retry
@@ -208,21 +215,30 @@ const SummaryPage = () => {
                 className="absolute bottom-8 left-0 right-0 flex justify-center gap-4"
               >
                 <button
-                  onClick={() => playAudio(t('Thank you {{name}}. We have recorded that you came in today because of {{cc}}. Your doctor will have your complete information when you go in for your consultation.', { name: patient?.name, cc: summary?.structuredSummary?.chiefComplaint }), i18n.language)}
+                  onClick={() => {
+                    const name = patient?.name || t('Patient', 'Patient');
+                    const cc = summary?.structuredSummary?.chiefComplaint || '';
+                    const audioText = t('summary.readAloudText', {
+                      defaultValue: 'Thank you {{name}}. We have recorded that you came in today because of {{cc}}. Your doctor will have your complete information when you go in for your consultation.',
+                      name,
+                      cc
+                    });
+                    playAudio(audioText, selectedLanguage);
+                  }}
                   className="px-6 py-3 border border-border bg-surface text-ink-muted rounded-[8px] text-body font-medium flex items-center gap-2 hover:text-ink transition-colors active:scale-[0.98]"
                   style={{ minHeight: '56px' }}
                 >
                   <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.898a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
                   </svg>
-                  {t("Read Again")}
+                  {t("summary.readAgain", "Read Again")}
                 </button>
                 <button
                   onClick={handleManualDone}
                   className="px-8 py-3 bg-primary text-white rounded-[8px] text-body font-medium hover:bg-primary-dark transition-colors active:scale-[0.98]"
                   style={{ minHeight: '56px' }}
                 >
-                  {t("Done")}
+                  {t("summary.done", "Done")}
                 </button>
               </motion.div>
             )}
@@ -240,10 +256,10 @@ const SummaryPage = () => {
               <ThinkingOrb state="breathing" />
             </div>
             <h1 className="text-display text-ink font-semibold mb-4">
-              {t("Thank you for visiting {{hospital}}", { hospital: hospitalName })}
+              {t("summary.closingTitle", { defaultValue: "Thank you for visiting {{hospital}}", hospital: hospitalName })}
             </h1>
             <p className="text-h2 text-ink-muted">
-              {t("Please proceed to the waiting area — you'll be called in shortly.")}
+              {t("summary.closingSubtext", "Please proceed to the waiting area — you'll be called in shortly.")}
             </p>
             
             <button
@@ -251,7 +267,7 @@ const SummaryPage = () => {
               className="mt-12 px-8 py-4 border border-border bg-surface text-ink rounded-[8px] text-body font-medium transition-colors active:scale-[0.98]"
               style={{ minHeight: '56px' }}
             >
-              {t("Finish now")}
+              {t("summary.finishNow", "Finish now")}
             </button>
           </motion.div>
         )}

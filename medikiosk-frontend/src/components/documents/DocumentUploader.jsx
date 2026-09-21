@@ -1,10 +1,12 @@
 import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import { uploadDocument, processDocument, extractEntities } from '../../services/documentService';
 import DocumentPreviewCard from './DocumentPreviewCard';
 import ThinkingOrb from '../common/ThinkingOrb';
 
 const DocumentUploader = ({ patientId, onFinish }) => {
+  const { t } = useTranslation();
   const [documents, setDocuments] = useState([]);
   
   // States: 'SELECT_TYPE' | 'CAPTURE' | 'CONFIRM' | 'PROCESSING' | 'LIST'
@@ -18,9 +20,9 @@ const DocumentUploader = ({ patientId, onFinish }) => {
   const cameraInputRef = useRef(null);
 
   const documentTypes = [
-    { id: 'prescription', label: 'Prescription', icon: '📝' },
-    { id: 'lab-report', label: 'Lab Report', icon: '🔬' },
-    { id: 'discharge-summary', label: 'Discharge Summary', icon: '🏥' }
+    { id: 'prescription', label: t('documents.prescription', 'Prescription'), icon: '📝' },
+    { id: 'lab-report', label: t('documents.labReport', 'Lab Report'), icon: '🔬' },
+    { id: 'discharge-summary', label: t('documents.dischargeSummary', 'Discharge Summary'), icon: '🏥' }
   ];
 
   const handleTypeSelect = (type) => {
@@ -35,11 +37,11 @@ const DocumentUploader = ({ patientId, onFinish }) => {
     // Client-side validation
     const validTypes = ['image/jpeg', 'image/png', 'application/pdf'];
     if (!validTypes.includes(file.type)) {
-      setPipelineError("Please select a JPEG, PNG, or PDF file.");
+      setPipelineError(t('documents.validFileError', "Please select a JPEG, PNG, or PDF file."));
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      setPipelineError("This file is too large, please choose a smaller one (up to 5MB) or take a lower-resolution photo.");
+      setPipelineError(t('documents.fileTooLargeError', "This file is too large, please choose a smaller one (up to 5MB) or take a lower-resolution photo."));
       return;
     }
 
@@ -100,9 +102,9 @@ const DocumentUploader = ({ patientId, onFinish }) => {
     } catch (err) {
       // Fatal upload error
       console.error('Pipeline fatal error:', err);
-      let errMsg = "Something went wrong uploading your file. Please try again.";
+      let errMsg = t('documents.generalError', "Something went wrong uploading your file. Please try again.");
       if (err.message.includes('FILE_TOO_LARGE') || err.response?.status === 413) {
-        errMsg = "This file is too large, please choose a smaller one or take a lower-resolution photo.";
+        errMsg = t('documents.fileTooLargeError', "This file is too large, please choose a smaller one or take a lower-resolution photo.");
       }
       setPipelineError(errMsg);
       setStep('CONFIRM'); // Let them retry the upload
@@ -122,9 +124,9 @@ const DocumentUploader = ({ patientId, onFinish }) => {
 
   const renderOrbState = () => {
     const labels = {
-      'uploading': 'Uploading your document...',
-      'ocr': 'Reading your document...',
-      'extract': 'Organizing the details...'
+      'uploading': t('documents.uploading', 'Uploading your document...'),
+      'ocr': t('documents.reading', 'Reading your document...'),
+      'extract': t('documents.organizing', 'Organizing the details...')
     };
 
     return (
@@ -154,7 +156,9 @@ const DocumentUploader = ({ patientId, onFinish }) => {
             exit={{ opacity: 0, y: -10 }}
             className="space-y-6"
           >
-            <h2 className="text-h2 font-semibold text-ink text-center">What kind of document is this?</h2>
+            <h2 className="text-h2 font-semibold text-ink text-center">
+              {t('documents.selectTypeTitle', 'What kind of document is this?')}
+            </h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {documentTypes.map((type, idx) => (
                 <motion.button
@@ -181,7 +185,9 @@ const DocumentUploader = ({ patientId, onFinish }) => {
             exit={{ opacity: 0, y: -10 }}
             className="space-y-6 text-center"
           >
-            <h2 className="text-h2 font-semibold text-ink">How would you like to add it?</h2>
+            <h2 className="text-h2 font-semibold text-ink">
+              {t('documents.captureTitle', 'How would you like to add it?')}
+            </h2>
             {pipelineError && (
               <div className="p-4 bg-alert-bg text-alert rounded-lg text-body">
                 {pipelineError}
@@ -196,7 +202,7 @@ const DocumentUploader = ({ patientId, onFinish }) => {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
                 </svg>
-                Take Photo
+                {t('documents.takePhotoButton', 'Take Photo')}
               </button>
               <button 
                 onClick={() => fileInputRef.current?.click()}
@@ -205,14 +211,14 @@ const DocumentUploader = ({ patientId, onFinish }) => {
                 <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
                 </svg>
-                Choose File
+                {t('documents.chooseFileButton', 'Choose File')}
               </button>
             </div>
             <button 
               onClick={() => { setStep('SELECT_TYPE'); setPipelineError(null); }}
               className="mt-4 text-primary font-medium text-body p-2"
             >
-              Go Back
+              {t('documents.goBack', 'Go Back')}
             </button>
 
             {/* Hidden inputs */}
@@ -242,7 +248,9 @@ const DocumentUploader = ({ patientId, onFinish }) => {
             exit={{ opacity: 0, y: -10 }}
             className="space-y-6"
           >
-            <h2 className="text-h2 font-semibold text-ink text-center">Does this look right?</h2>
+            <h2 className="text-h2 font-semibold text-ink text-center">
+              {t('documents.confirmTitle', 'Does this look right?')}
+            </h2>
             
             {pipelineError && (
               <div className="p-4 bg-alert-bg text-alert rounded-lg text-body text-center">
@@ -260,13 +268,13 @@ const DocumentUploader = ({ patientId, onFinish }) => {
                 onClick={startPipeline}
                 className="px-8 py-4 bg-primary text-white rounded-lg text-body-lg font-medium shadow-sm hover:bg-primary-dark transition-colors min-h-[56px]"
               >
-                Confirm & Upload
+                {t('documents.confirmAndUpload', 'Confirm & Upload')}
               </button>
               <button 
                 onClick={() => { setSelectedFile(null); setStep('CAPTURE'); setPipelineError(null); }}
                 className="px-8 py-4 border border-primary text-primary rounded-lg text-body-lg font-medium hover:bg-primary/5 transition-colors min-h-[56px]"
               >
-                Choose Different File
+                {t('documents.chooseDifferentFile', 'Choose Different File')}
               </button>
             </div>
           </motion.div>
@@ -291,7 +299,9 @@ const DocumentUploader = ({ patientId, onFinish }) => {
             exit={{ opacity: 0, y: -10 }}
             className="space-y-6"
           >
-            <h2 className="text-h2 font-semibold text-ink">Documents added: {documents.length}</h2>
+            <h2 className="text-h2 font-semibold text-ink">
+              {t('documents.documentsAdded', { count: documents.length, defaultValue: `Documents added: ${documents.length}` })}
+            </h2>
             
             <div className="space-y-4">
               {documents.map((doc, idx) => (
@@ -310,13 +320,13 @@ const DocumentUploader = ({ patientId, onFinish }) => {
                 onClick={() => onFinish(documents)}
                 className="flex-1 px-8 py-4 bg-primary text-white rounded-lg text-body-lg font-medium shadow-sm hover:bg-primary-dark transition-colors min-h-[56px]"
               >
-                Continue
+                {t('documents.continue', 'Continue')}
               </button>
               <button 
                 onClick={() => setStep('SELECT_TYPE')}
                 className="flex-1 px-8 py-4 border-2 border-primary text-primary rounded-lg text-body-lg font-medium hover:bg-primary/5 transition-colors min-h-[56px]"
               >
-                Add Another Document
+                {t('documents.addAnother', 'Add Another Document')}
               </button>
             </div>
           </motion.div>

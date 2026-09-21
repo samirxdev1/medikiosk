@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import { getPatientDocumentTimeline } from '../../services/documentService';
 import DocumentPreviewCard from './DocumentPreviewCard';
 
 const DocumentTimeline = ({ patientId }) => {
+  const { t } = useTranslation();
   const [timeline, setTimeline] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -37,7 +39,9 @@ const DocumentTimeline = ({ patientId }) => {
 
   return (
     <div className="mt-8 pt-8 border-t border-border">
-      <h3 className="text-h2 font-semibold text-ink mb-4">You have documents on file from before</h3>
+      <h3 className="text-h2 font-semibold text-ink mb-4">
+        {t('documents.timelineTitle', 'You have documents on file from before')}
+      </h3>
       <div className="space-y-4">
         {timeline.map((doc, idx) => {
           let summary = null;

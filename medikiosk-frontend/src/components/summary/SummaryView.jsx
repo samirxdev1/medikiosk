@@ -20,10 +20,10 @@ const SummaryView = ({ status, summary, patientName, error, onRetry }) => {
           >
             <ThinkingOrb state="composing" />
             <h2 className="text-h2 text-ink">
-              {t("Putting together everything you've shared...")}
+              {t("summary.composingTitle", "Putting together everything you've shared...")}
             </h2>
             <p className="text-body text-ink-muted">
-              {t("This will only take a moment.")}
+              {t("summary.composingSubtext", "This will only take a moment.")}
             </p>
           </motion.div>
         )}
@@ -57,18 +57,18 @@ const SummaryView = ({ status, summary, patientName, error, onRetry }) => {
             </div>
             
             <h1 className="text-h1 text-ink font-semibold">
-              {t('Thank you, {{name}}', { name: patientName || t('Patient') })}
+              {t('summary.thankYouTitle', { defaultValue: 'Thank you, {{name}}', name: patientName || t('Patient', 'Patient') })}
             </h1>
             
             <div className="bg-surface border border-border rounded-[12px] shadow-sm p-6 max-w-xl w-full text-left">
               <p className="text-body-lg text-ink leading-relaxed">
-                {t("We've recorded that you came in today because of:")}
+                {t("summary.recordedReason", "We've recorded that you came in today because of:")}
               </p>
               <p className="text-h2 text-primary font-medium mt-3 mb-4">
                 "{summary.structuredSummary.chiefComplaint}"
               </p>
               <p className="text-body text-ink-muted leading-relaxed">
-                {t("Your doctor will have your complete information when you go in for your consultation. Your information is safely saved.")}
+                {t("summary.consultationNote", "Your doctor will have your complete information when you go in for your consultation. Your information is safely saved.")}
               </p>
             </div>
           </motion.div>
@@ -90,10 +90,10 @@ const SummaryView = ({ status, summary, patientName, error, onRetry }) => {
             </div>
             
             <h2 className="text-h2 text-ink">
-              {t("We had a bit of trouble generating your final summary.")}
+              {t("summary.errorTitle", "We had a bit of trouble generating your final summary.")}
             </h2>
             <p className="text-body text-ink-muted max-w-md">
-              {error || t("Don't worry, all the information you shared is safely saved. Please try again.")}
+              {error || t("summary.errorSubtext", "Don't worry, all the information you shared is safely saved. Please try again.")}
             </p>
             
             <button
@@ -104,7 +104,7 @@ const SummaryView = ({ status, summary, patientName, error, onRetry }) => {
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
               </svg>
-              {t("Try Again")}
+              {t("summary.tryAgain", "Try Again")}
             </button>
           </motion.div>
         )}
