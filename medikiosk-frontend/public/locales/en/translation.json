@@ -105,5 +105,17 @@
     "startingVisit": "Preparing your session...",
     "confirmDept": "Confirm and Start",
     "retryButton": "Try Again"
+  },
+  "conversation": {
+    "initialQuestion": "What brings you in today? Please describe your symptoms.",
+    "ayurvedicAssessment": "Ayurvedic Assessment",
+    "emptyHistory": "Your conversation will appear here as you answer questions.",
+    "typeAnswerLabel": "Type your answer:",
+    "typePlaceholder": "Type here…",
+    "orDivider": "Or",
+    "finishEarly": "Finish early",
+    "finishInterview": "Finish Interview",
+    "noVoiceCaught": "We didn't catch any speech. Please try speaking again or type your answer below.",
+    "voiceError": "We didn't catch that, please try again. You can also type your answer."
   }
 }

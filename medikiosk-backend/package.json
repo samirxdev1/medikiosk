@@ -6,7 +6,9 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "nodemon server.js",
-    "start": "node server.js"
+    "start": "node server.js",
+    "db:clear": "node scripts/clearAllData.js --confirm",
+    "db:clear:dry-run": "node scripts/clearAllData.js"
   },
   "keywords": [],
   "author": "",

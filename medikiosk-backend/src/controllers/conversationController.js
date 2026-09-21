@@ -11,7 +11,8 @@ exports.startConversation = async (req, res, next) => {
   try {
     const { visitId, chiefComplaint, languageCode } = req.body;
     const cleanComplaint = typeof chiefComplaint === 'string' ? chiefComplaint.trim() : chiefComplaint;
-    const validLanguageCode = ['en', 'hi', 'gu', 'mr'].includes(languageCode) ? languageCode : 'en';
+    const rawLang = (languageCode || 'en').toLowerCase().split('-')[0];
+    const validLanguageCode = ['en', 'hi', 'gu', 'mr'].includes(rawLang) ? rawLang : 'en';
     
     if (!visitId || !cleanComplaint) {
       throw new AppError('MISSING_REQUIRED_FIELD', 400, 'visitId and chiefComplaint are required');

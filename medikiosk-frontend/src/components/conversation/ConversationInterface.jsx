@@ -8,6 +8,7 @@ import VoiceInputButton from '../common/VoiceInputButton';
 import { Volume2, Send, CheckCircle2 } from 'lucide-react';
 import { useTextToSpeech } from '../../hooks/useTextToSpeech';
 import { useLanguage } from '../../context/LanguageContext';
+import { useTranslation } from 'react-i18next';
 
 /**
  * ConversationInterface — Three-zone constrained layout:
@@ -50,6 +51,7 @@ const ConversationInterface = ({
   const prefersReducedMotion = useReducedMotion();
   const { playAudio, isPlayingAudio } = useTextToSpeech();
   const { selectedLanguage } = useLanguage();
+  const { t } = useTranslation();
 
   // Track the last spoken question to prevent duplicate auto-read calls
   const lastSpokenTextRef = useRef('');
@@ -122,7 +124,7 @@ const ConversationInterface = ({
               <ThinkingOrb state={orbState} />
               {isAyushMode && messages.length > 4 && (
                 <span className="px-3 py-1 bg-success/10 text-success rounded-lg text-caption font-medium border border-success/20">
-                  Ayurvedic Assessment
+                  {t('conversation.ayurvedicAssessment', 'Ayurvedic Assessment')}
                 </span>
               )}
             </div>
@@ -194,7 +196,7 @@ const ConversationInterface = ({
             {messages.length === 0 && !isActivelyLoading && (
               <div className="flex items-center justify-center py-12">
                 <p className="text-body text-ink-muted text-center max-w-sm">
-                  Your conversation will appear here as you answer questions.
+                  {t('conversation.emptyHistory', 'Your conversation will appear here as you answer questions.')}
                 </p>
               </div>
             )}
@@ -222,7 +224,7 @@ const ConversationInterface = ({
                   onSelect={onSelectOption}
                 />
                 <div className="flex items-center justify-center pt-1">
-                  <span className="text-body text-ink-muted mr-4">Or</span>
+                  <span className="text-body text-ink-muted mr-4">{t('conversation.orDivider', 'Or')}</span>
                   <VoiceInputButton
                     status={voiceStatus}
                     onClick={voiceStatus === 'listening' ? onStopVoice : onStartVoice}
@@ -234,7 +236,7 @@ const ConversationInterface = ({
                 <form onSubmit={handleSubmitText} className="flex gap-3">
                   <div className="flex-1 flex flex-col gap-2">
                     <label htmlFor="text-answer" className="text-body text-ink font-medium">
-                      Type your answer:
+                      {t('conversation.typeAnswerLabel', 'Type your answer:')}
                     </label>
                     <div className="flex gap-3">
                       <input
@@ -243,7 +245,7 @@ const ConversationInterface = ({
                         value={textInput}
                         onChange={(e) => setTextInput(e.target.value)}
                         disabled={isActivelyLoading}
-                        placeholder="Type here…"
+                        placeholder={t('conversation.typePlaceholder', 'Type here…')}
                         autoComplete="off"
                         className="flex-1 min-h-[56px] px-4 rounded-lg border border-border bg-white text-body-lg text-ink focus:border-primary focus:ring-[3px] focus:ring-primary focus:ring-offset-2 focus:outline-none disabled:bg-base disabled:text-ink-muted transition-colors shadow-card"
                       />
@@ -274,7 +276,7 @@ const ConversationInterface = ({
                 onClick={onFinish}
                 className="text-primary hover:text-primary-dark text-body font-medium px-3 py-2 rounded-lg transition-colors focus:outline-none focus:ring-[3px] focus:ring-primary min-h-[44px]"
               >
-                Finish early
+                {t('conversation.finishEarly', 'Finish early')}
               </button>
 
               <AnimatePresence>
@@ -288,7 +290,7 @@ const ConversationInterface = ({
                     className="min-h-[56px] px-6 bg-success text-white rounded-lg flex items-center gap-2 text-body font-medium hover:bg-success/90 transition-colors focus:outline-none focus:ring-[3px] focus:ring-success focus:ring-offset-2"
                   >
                     <CheckCircle2 className="w-5 h-5" />
-                    Finish Interview
+                    {t('conversation.finishInterview', 'Finish Interview')}
                   </motion.button>
                 )}
               </AnimatePresence>

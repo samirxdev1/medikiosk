@@ -14,6 +14,34 @@ const withTimeout = (promise, ms) => {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timeoutId));
 };
 
+const mapToSarvamLanguageCode = (code) => {
+  if (!code) return 'unknown';
+  const clean = code.trim().toLowerCase();
+  const base = clean.split('-')[0];
+  const map = {
+    'en': 'en-IN',
+    'hi': 'hi-IN',
+    'gu': 'gu-IN',
+    'mr': 'mr-IN',
+    'ta': 'ta-IN',
+    'te': 'te-IN',
+    'kn': 'kn-IN',
+    'ml': 'ml-IN',
+    'bn': 'bn-IN',
+    'pa': 'pa-IN',
+    'or': 'od-IN',
+    'od': 'od-IN',
+    'ur': 'ur-IN'
+  };
+  if (map[clean]) return map[clean];
+  if (map[base]) return map[base];
+  if (clean.includes('-')) {
+    const parts = clean.split('-');
+    return `${parts[0]}-${parts[1].toUpperCase()}`;
+  }
+  return 'unknown';
+};
+
 /**
  * Transcribes audio buffer using Sarvam.ai's STT.
  * @param {Buffer} audioBuffer 
@@ -29,11 +57,11 @@ const transcribeAudio = async (audioBuffer, originalFilename, languageCode) => {
       contentType: 'audio/webm' // Typically the upload content-type from browser, let form-data handle boundary
     });
     
-    formData.append('model', 'saaras:v1'); 
+    formData.append('model', 'saaras:v3'); 
+    formData.append('mode', 'transcribe');
     formData.append('prompt', ''); // Optional prompt
-    if (languageCode) {
-      formData.append('language_code', languageCode);
-    } 
+    const targetSarvamLang = mapToSarvamLanguageCode(languageCode);
+    formData.append('language_code', targetSarvamLang); 
     
     const response = await withTimeout(
       sarvamClient.post('', formData, {

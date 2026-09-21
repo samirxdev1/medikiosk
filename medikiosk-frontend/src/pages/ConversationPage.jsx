@@ -282,7 +282,7 @@ const ConversationPage = () => {
         setTimeout(() => setVoiceStatus('idle'), 3000);
         setCurrentQuestion(prev => ({
           ...prev,
-          text: "We didn't catch any speech. Please try speaking again or type your answer below."
+          text: t('conversation.noVoiceCaught', "We didn't catch any speech. Please try speaking again or type your answer below.")
         }));
         return;
       }
@@ -302,7 +302,7 @@ const ConversationPage = () => {
       // Fallback message for transcription failure
       setCurrentQuestion(prev => ({
         ...prev,
-        text: "We didn't catch that, please try again. You can also type your answer."
+        text: t('conversation.voiceError', "We didn't catch that, please try again. You can also type your answer.")
       }));
     }
   };

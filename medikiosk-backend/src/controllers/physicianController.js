@@ -11,30 +11,39 @@ const { sendSuccess } = require('../utils/apiResponse');
 const AppError = require('../utils/AppError');
 
 /**
+ * Core seeding function for demo physician account.
+ */
+const seedDemoPhysicianAccount = async () => {
+  const staffId = 'DEMO001';
+  const password = 'demo1234';
+  const passwordHash = await bcrypt.hash(password, 10);
+
+  let physician = await Physician.findOne({ staffId });
+  if (physician) {
+    physician.name = 'Dr. Demo Physician';
+    physician.passwordHash = passwordHash;
+    physician.department = 'all';
+    await physician.save();
+  } else {
+    physician = await Physician.create({
+      staffId,
+      passwordHash,
+      name: 'Dr. Demo Physician',
+      department: 'all'
+    });
+  }
+  return physician;
+};
+
+exports.seedDemoPhysicianAccount = seedDemoPhysicianAccount;
+
+/**
  * Seed demo physician account (DEV/DEMO convenience only).
  * Creates or resets staffId "DEMO001", password "demo1234".
  */
 exports.seedDemoAccount = async (req, res, next) => {
   try {
-    const staffId = 'DEMO001';
-    const password = 'demo1234';
-    const passwordHash = await bcrypt.hash(password, 10);
-
-    let physician = await Physician.findOne({ staffId });
-    if (physician) {
-      physician.name = 'Dr. Demo Physician';
-      physician.passwordHash = passwordHash;
-      physician.department = 'all';
-      await physician.save();
-    } else {
-      physician = await Physician.create({
-        staffId,
-        passwordHash,
-        name: 'Dr. Demo Physician',
-        department: 'all'
-      });
-    }
-
+    const physician = await seedDemoPhysicianAccount();
     return sendSuccess(res, {
       staffId: physician.staffId
     }, 'Demo physician account ready', 200);
