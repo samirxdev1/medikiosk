@@ -29,6 +29,15 @@ const DepartmentSelector = () => {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
+  const formatDeptName = (dept) => {
+    if (!dept || !dept.name) return dept?.code || '';
+    if (typeof dept.name === 'string') return dept.name;
+    if (typeof dept.name === 'object') {
+      return dept.name[selectedLanguage] || dept.name.en || Object.values(dept.name)[0] || dept.code || '';
+    }
+    return String(dept.name);
+  };
+
   const loadDepartments = async () => {
     setLoading(true);
     setFetchError('');
@@ -140,7 +149,7 @@ const DepartmentSelector = () => {
                           <Stethoscope className="w-6 h-6" />
                         </div>
                         <span className="font-medium text-body leading-tight flex-1">
-                          {dept.name[selectedLanguage] || dept.name.en || dept.name}
+                          {formatDeptName(dept)}
                         </span>
                       </motion.button>
                     ))}
@@ -169,7 +178,7 @@ const DepartmentSelector = () => {
                           <Leaf className="w-6 h-6" />
                         </div>
                         <span className="font-medium text-body leading-tight flex-1">
-                          {dept.name[selectedLanguage] || dept.name.en || dept.name}
+                          {formatDeptName(dept)}
                         </span>
                       </motion.button>
                     ))}
@@ -195,7 +204,7 @@ const DepartmentSelector = () => {
           
           <div className="w-full bg-base rounded-xl p-6 border border-border mb-8 text-center">
             <p className="text-lg font-bold text-primary mb-1">
-              {departments.find(d => d.code === selectedCode)?.name[selectedLanguage] || departments.find(d => d.code === selectedCode)?.name.en || departments.find(d => d.code === selectedCode)?.name}
+              {formatDeptName(departments.find(d => d.code === selectedCode))}
             </p>
             <p className="text-body text-ink-muted">
               {t('auth.atHospital', 'at')} {hospitalName}

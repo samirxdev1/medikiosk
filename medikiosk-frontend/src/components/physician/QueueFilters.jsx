@@ -33,11 +33,17 @@ const QueueFilters = ({
             className="text-xs font-medium bg-base border border-border text-ink rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors cursor-pointer w-full sm:w-64"
           >
             <option value="all">All Departments</option>
-            {departments.map((dept) => (
-              <option key={dept.code} value={dept.code}>
-                {dept.name} {dept.isAyush ? '(AYUSH)' : ''}
-              </option>
-            ))}
+            {departments.map((dept) => {
+              const deptNameLabel =
+                typeof dept.name === 'object' && dept.name !== null
+                  ? dept.name.en || Object.values(dept.name)[0] || dept.code
+                  : (dept.name || dept.code);
+              return (
+                <option key={dept.code} value={dept.code}>
+                  {deptNameLabel} {dept.isAyush ? '(AYUSH)' : ''}
+                </option>
+              );
+            })}
           </select>
         </div>
 
